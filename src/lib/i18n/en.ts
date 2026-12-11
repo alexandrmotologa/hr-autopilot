@@ -50,6 +50,7 @@ export interface Dictionary {
     hoursSavedLabel: string;
     teamCoverageToday: string;
     coverageHealthy: string;
+    coverageOk: string;
     matrixTitle: string;
     colProcess: string;
     colAutomated: string;
@@ -401,6 +402,7 @@ export const en: Dictionary = {
     hoursSavedLabel: "HR hours saved",
     teamCoverageToday: "Aug Peak Coverage",
     coverageHealthy: "Engineering overlap window flagged",
+    coverageOk: "Within policy threshold",
     matrixTitle: "Autopilot vs. Human Responsibility Matrix",
     colProcess: "HR Process",
     colAutomated: "Executed Automatically (AI & Rules)",

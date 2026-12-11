@@ -106,8 +106,16 @@ export default function CommandCenterPage() {
             <span className="font-mono-tabular text-3xl font-semibold text-[#0F172A]">
               {augCoverage}%
             </span>
-            <span className="text-xs text-[#B45309] text-right">
-              {dict.dashboard.coverageHealthy}
+            <span
+              className={`text-xs text-right ${
+                augCoverage >= state.policy.coverageWarningThresholdPercent
+                  ? "font-medium text-[#047857]"
+                  : "text-[#B45309]"
+              }`}
+            >
+              {augCoverage >= state.policy.coverageWarningThresholdPercent
+                ? dict.dashboard.coverageOk
+                : dict.dashboard.coverageHealthy}
             </span>
           </div>
         </div>

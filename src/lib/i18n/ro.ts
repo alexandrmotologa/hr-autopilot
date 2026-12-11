@@ -56,6 +56,7 @@ export const ro: Dictionary = {
     hoursSavedLabel: "ore HR economisite",
     teamCoverageToday: "Acoperire Minimă Aug",
     coverageHealthy: "Fereastră de suprapunere Engineering detectată",
+    coverageOk: "Acoperire în parametri",
     matrixTitle: "Matricea de Responsabilitate: Autopilot vs. Decizie Umană",
     colProcess: "Proces HR",
     colAutomated: "Executat Automat (AI & Reguli)",
