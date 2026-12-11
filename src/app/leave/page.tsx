@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   Calendar as CalendarIcon,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Loader2,
   Send,
@@ -14,7 +16,7 @@ import {
 } from "lucide-react";
 import { LEAVE_PRESETS } from "@/lib/data/seed";
 import { evaluateLeaveRequest, LeaveEvaluationResult } from "@/lib/domain/leave-engine";
-import { buildLeaveIcsContent } from "@/lib/domain/workflows";
+import { buildLeaveIcsContent, resolveDepartmentApprover } from "@/lib/domain/workflows";
 import { parseIsoDate } from "@/lib/domain/calendar";
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { formatLeaveReason, humanizeEnumTokens } from "@/lib/i18n/labels";
@@ -23,19 +25,33 @@ import {
   AiNoticeReason,
   Department,
   LeaveRequest,
+  LeaveType,
   ParsedLeaveInput,
 } from "@/lib/storage/types";
 import { downloadTextFile } from "@/lib/utils/download";
 import { ActionLoader } from "@/components/shared/ActionLoader";
 import { HitlBadge } from "@/components/shared/HitlBadge";
 
-const TIMELINE_START = "2026-08-01";
-const TIMELINE_DAYS = 61; // Aug (31) + Sep (30)
+function shiftYearMonth(anchor: { year: number; month: number }, deltaMonths: number) {
+  const idx = anchor.year * 12 + (anchor.month - 1) + deltaMonths;
+  return {
+    year: Math.floor(idx / 12),
+    month: ((idx % 12) + 12) % 12 + 1,
+  };
+}
 
-function dayOffsetInAugSep(iso: string): number {
-  const start = parseIsoDate(TIMELINE_START).getTime();
-  const target = parseIsoDate(iso).getTime();
-  return Math.round((target - start) / 86_400_000);
+function monthBounds(year: number, month1: number) {
+  const mStr = String(month1).padStart(2, "0");
+  const lastDay = new Date(Date.UTC(year, month1, 0)).getUTCDate();
+  return {
+    startIso: `${year}-${mStr}-01`,
+    endIso: `${year}-${mStr}-${String(lastDay).padStart(2, "0")}`,
+    days: lastDay,
+  };
+}
+
+function capitalizeWord(str: string): string {
+  return str ? str.charAt(0).toUpperCase() + str.slice(1) : str;
 }
 
 export default function LeavePage() {
@@ -48,6 +64,7 @@ export default function LeavePage() {
   );
 
   const [mode, setMode] = useState<"manager" | "employee">("manager");
+  const [entryMode, setEntryMode] = useState<"natural" | "manual">("natural");
   const [selectedEmpId, setSelectedEmpId] = useState("emp-3"); // Vladislav Rusu
   const [rawInputOverride, setRawInputOverride] = useState<string | null>(null);
   const rawInput =
@@ -56,6 +73,11 @@ export default function LeavePage() {
       : state.locale === "ro"
         ? LEAVE_PRESETS[0].rawTextRo
         : LEAVE_PRESETS[0].rawTextEn;
+  const [manualLeaveType, setManualLeaveType] = useState<LeaveType>("annual");
+  const [manualStartDate, setManualStartDate] = useState("2026-08-10");
+  const [manualEndDate, setManualEndDate] = useState("2026-08-14");
+  const [manualReason, setManualReason] = useState("");
+  const [windowAnchor, setWindowAnchor] = useState({ year: 2026, month: 8 });
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [decidingId, setDecidingId] = useState<string | null>(null);
@@ -69,10 +91,63 @@ export default function LeavePage() {
     activeEmployees.find((e) => e.id === selectedEmpId) ?? activeEmployees[0];
 
   const handleCheck = async () => {
-    if (!selectedEmployee || rawInput.trim().length < 3) return;
-    setChecking(true);
+    if (!selectedEmployee) return;
+    if (entryMode === "natural" && rawInput.trim().length < 3) return;
+
     setSubmittedNotice(false);
     setErrorMsg(null);
+
+    if (entryMode === "manual") {
+      if (!manualStartDate || !manualEndDate || manualStartDate > manualEndDate) {
+        const msg =
+          state.locale === "ro"
+            ? "Data de sfârșit trebuie să fie după data de început."
+            : "End date must be on or after start date.";
+        setErrorMsg(msg);
+        pushToast({ tone: "error", title: msg });
+        return;
+      }
+      const parsed: ParsedLeaveInput = {
+        startDate: manualStartDate,
+        endDate: manualEndDate,
+        leaveType: manualLeaveType,
+        reason:
+          manualReason.trim() ||
+          (manualLeaveType === "medical"
+            ? state.locale === "ro"
+              ? "Concediu medical"
+              : "Medical leave"
+            : manualLeaveType === "unpaid"
+              ? state.locale === "ro"
+                ? "Concediu neplătit"
+                : "Unpaid leave"
+              : state.locale === "ro"
+                ? "Concediu anual"
+                : "Annual leave"),
+      };
+      setParsedInput(parsed);
+      const evalRes = evaluateLeaveRequest({
+        employee: selectedEmployee,
+        startDate: parsed.startDate,
+        endDate: parsed.endDate,
+        leaveType: parsed.leaveType,
+        employees: state.employees,
+        leaveRequests: state.leaveRequests,
+        policy: state.policy,
+      });
+      setEvaluation(evalRes);
+      pushToast({
+        tone: evalRes.verdict === "AUTO_ELIGIBLE" ? "success" : "warning",
+        title:
+          evalRes.verdict === "AUTO_ELIGIBLE"
+            ? dict.feedback.leaveCheckedAuto
+            : dict.feedback.leaveCheckedReview,
+        description: `${parsed.startDate} .. ${parsed.endDate} · ${evalRes.coveragePercent}%`,
+      });
+      return;
+    }
+
+    setChecking(true);
 
     try {
       const res = await fetch("/api/ai/parse-leave", {
@@ -209,6 +284,25 @@ export default function LeavePage() {
     );
   }, [state.leaveRequests, queueFilter]);
 
+  const calendarWindow = useMemo(() => {
+    const first = monthBounds(windowAnchor.year, windowAnchor.month);
+    const nextYm = shiftYearMonth(windowAnchor, 1);
+    const second = monthBounds(nextYm.year, nextYm.month);
+    const localeCode = state.locale === "ro" ? "ro-RO" : "en-US";
+    const fmt = new Intl.DateTimeFormat(localeCode, { month: "long", year: "numeric" });
+    const firstDate = parseIsoDate(first.startIso);
+    const secondDate = parseIsoDate(second.startIso);
+    const totalDays = first.days + second.days;
+    return {
+      startIso: first.startIso,
+      endIso: second.endIso,
+      totalDays,
+      dividerPct: ((first.days / totalDays) * 100).toFixed(1),
+      firstLabel: capitalizeWord(fmt.format(firstDate)),
+      secondLabel: capitalizeWord(fmt.format(secondDate)),
+    };
+  }, [windowAnchor, state.locale]);
+
   const timelineLeavesByDept = useMemo(() => {
     const groups: Record<Department, LeaveRequest[]> = {
       Engineering: [],
@@ -217,19 +311,19 @@ export default function LeavePage() {
     };
     for (const req of state.leaveRequests) {
       if (req.status === "rejected") continue;
-      if (req.endDate < "2026-08-01" || req.startDate > "2026-09-30") continue;
+      if (req.endDate < calendarWindow.startIso || req.startDate > calendarWindow.endIso) continue;
       groups[req.department].push(req);
     }
     return groups;
-  }, [state.leaveRequests]);
+  }, [state.leaveRequests, calendarWindow]);
 
   const outsideWindowLeaves = useMemo(() => {
     return state.leaveRequests.filter(
       (req) =>
         req.status !== "rejected" &&
-        (req.endDate < "2026-08-01" || req.startDate > "2026-09-30")
+        (req.endDate < calendarWindow.startIso || req.startDate > calendarWindow.endIso)
     );
-  }, [state.leaveRequests]);
+  }, [state.leaveRequests, calendarWindow]);
 
   return (
     <div className="space-y-6">
@@ -344,21 +438,91 @@ export default function LeavePage() {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="leave-raw-input"
-              className="block text-xs font-medium text-[#0F172A]"
-            >
-              {dict.leave.inputLabel}
-            </label>
-            <textarea
-              id="leave-raw-input"
-              rows={3}
-              value={rawInput}
-              onChange={(e) => setRawInputOverride(e.target.value)}
-              placeholder={dict.leave.inputPlaceholder}
-              className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-            />
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="leave-raw-input"
+                className="block text-xs font-medium text-[#0F172A]"
+              >
+                {entryMode === "natural" ? dict.leave.inputLabel : dict.leave.leaveTypeLabel}
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setEntryMode((m) => (m === "natural" ? "manual" : "natural"))
+                }
+                className="text-xs font-medium text-[#2563EB] hover:underline whitespace-nowrap shrink-0"
+              >
+                {entryMode === "natural"
+                  ? dict.leave.manualEntryToggle
+                  : dict.leave.naturalEntryToggle}
+              </button>
+            </div>
+
+            {entryMode === "natural" ? (
+              <textarea
+                id="leave-raw-input"
+                rows={3}
+                value={rawInput}
+                onChange={(e) => setRawInputOverride(e.target.value)}
+                placeholder={dict.leave.inputPlaceholder}
+                className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <label htmlFor="leave-type-select" className="block text-[11px] font-medium text-[#475569]">
+                    {dict.leave.leaveTypeLabel}
+                  </label>
+                  <select
+                    id="leave-type-select"
+                    value={manualLeaveType}
+                    onChange={(e) => setManualLeaveType(e.target.value as LeaveType)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                  >
+                    <option value="annual">{dict.leave.typeAnnual}</option>
+                    <option value="medical">{dict.leave.typeSick}</option>
+                    <option value="unpaid">{dict.leave.typeUnpaid}</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="leave-manual-start" className="block text-[11px] font-medium text-[#475569]">
+                    {dict.leave.startDateLabel}
+                  </label>
+                  <input
+                    id="leave-manual-start"
+                    type="date"
+                    value={manualStartDate}
+                    onChange={(e) => setManualStartDate(e.target.value)}
+                    className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="leave-manual-end" className="block text-[11px] font-medium text-[#475569]">
+                    {dict.leave.endDateLabel}
+                  </label>
+                  <input
+                    id="leave-manual-end"
+                    type="date"
+                    value={manualEndDate}
+                    onChange={(e) => setManualEndDate(e.target.value)}
+                    className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                  />
+                </div>
+                <div className="space-y-1 sm:col-span-3">
+                  <label htmlFor="leave-manual-reason" className="block text-[11px] font-medium text-[#475569]">
+                    {dict.leave.reasonLabel}
+                  </label>
+                  <input
+                    id="leave-manual-reason"
+                    type="text"
+                    value={manualReason}
+                    onChange={(e) => setManualReason(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {errorMsg && (
@@ -370,7 +534,7 @@ export default function LeavePage() {
           <div className="flex justify-end">
             <button
               type="button"
-              disabled={checking || rawInput.trim().length < 3}
+              disabled={checking || (entryMode === "natural" && rawInput.trim().length < 3)}
               onClick={handleCheck}
               className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 active:scale-[0.98] whitespace-nowrap shrink-0"
             >
@@ -536,14 +700,34 @@ export default function LeavePage() {
         </section>
       </div>
 
-      {/* Department Leave Timeline (Aug - Sep 2026) */}
+      {/* Department Leave Timeline (Dynamic 2-Month Window) */}
       <section className="ui-card rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <CalendarIcon className="h-4 w-4 text-[#2563EB]" />
             <h2 className="text-base font-semibold text-[#0F172A]">
-              {dict.leave.calendarTitle}
+              {calendarWindow.firstLabel} · {calendarWindow.secondLabel}
             </h2>
+            <div className="inline-flex items-center gap-1 ml-1">
+              <button
+                type="button"
+                onClick={() => setWindowAnchor((prev) => shiftYearMonth(prev, -2))}
+                aria-label={dict.leave.calendarPrevBtn}
+                title={dict.leave.calendarPrevBtn}
+                className="rounded-md border border-slate-200 bg-white p-1 text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setWindowAnchor((prev) => shiftYearMonth(prev, 2))}
+                aria-label={dict.leave.calendarNextBtn}
+                title={dict.leave.calendarNextBtn}
+                className="rounded-md border border-slate-200 bg-white p-1 text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
           <div className="flex items-center gap-3 text-xs text-[#475569]">
             <span className="inline-flex items-center gap-1.5">
@@ -606,14 +790,15 @@ export default function LeavePage() {
               <div className="col-span-2">{dict.onboarding.department}</div>
               <div className="col-span-4">{dict.leave.employeeSelect} · {dict.leave.parsedDates}</div>
               <div className="col-span-6 grid grid-cols-2">
-                <span>{dict.leave.calendarMonthAug}</span>
-                <span>{dict.leave.calendarMonthSep}</span>
+                <span>{calendarWindow.firstLabel}</span>
+                <span>{calendarWindow.secondLabel}</span>
               </div>
             </div>
 
             {(["Engineering", "Sales & Growth", "Operations & Finance"] as Department[]).map(
               (dept) => {
                 const items = timelineLeavesByDept[dept];
+                const windowStartMs = parseIsoDate(calendarWindow.startIso).getTime();
                 return (
                   <div key={dept} className="grid grid-cols-12 items-start gap-3 py-1">
                     <div className="col-span-2 text-xs font-semibold text-[#0F172A] pt-1">
@@ -626,15 +811,18 @@ export default function LeavePage() {
                         </div>
                       ) : (
                         items.map((req) => {
-                          const startOff = Math.max(0, dayOffsetInAugSep(req.startDate));
-                          const endOff = Math.min(
-                            TIMELINE_DAYS - 1,
-                            dayOffsetInAugSep(req.endDate)
+                          const reqStartOff = Math.round(
+                            (parseIsoDate(req.startDate).getTime() - windowStartMs) / 86_400_000
                           );
-                          const leftPct = (startOff / TIMELINE_DAYS) * 100;
+                          const reqEndOff = Math.round(
+                            (parseIsoDate(req.endDate).getTime() - windowStartMs) / 86_400_000
+                          );
+                          const startOff = Math.max(0, reqStartOff);
+                          const endOff = Math.min(calendarWindow.totalDays - 1, reqEndOff);
+                          const leftPct = (startOff / calendarWindow.totalDays) * 100;
                           const widthPct = Math.max(
                             4,
-                            ((endOff - startOff + 1) / TIMELINE_DAYS) * 100
+                            ((endOff - startOff + 1) / calendarWindow.totalDays) * 100
                           );
                           return (
                             <div
@@ -653,7 +841,8 @@ export default function LeavePage() {
                               <div className="col-span-6 relative h-7 rounded bg-slate-100 border border-slate-200/80">
                                 <div
                                   aria-hidden="true"
-                                  className="pointer-events-none absolute top-0 bottom-0 left-[50.8%] w-px bg-slate-300/80"
+                                  style={{ left: `${calendarWindow.dividerPct}%` }}
+                                  className="pointer-events-none absolute top-0 bottom-0 w-px bg-slate-300/80"
                                 />
                                 <div
                                   style={{
@@ -681,7 +870,7 @@ export default function LeavePage() {
             {outsideWindowLeaves.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 text-xs text-[#475569]">
                 <span className="font-medium text-[#0F172A]">
-                  {state.locale === "ro" ? "Alte perioade:" : "Other dates:"}
+                  {dict.leave.calendarOutsideLabel}:
                 </span>
                 {outsideWindowLeaves.map((req) => (
                   <span
@@ -746,12 +935,10 @@ export default function LeavePage() {
           ) : (
             <div className="space-y-3">
               {filteredQueue.map((req) => {
-                const managerLabel =
-                  req.department === "Engineering"
-                    ? "Alina Lungu"
-                    : req.department === "Sales & Growth"
-                      ? "Igor Sava"
-                      : "Sergiu Lungu";
+                const managerLabel = resolveDepartmentApprover(
+                  state.employees,
+                  req.department
+                );
 
                 const altSuggestion = req.suggestedDates[0];
 

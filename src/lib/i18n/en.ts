@@ -109,6 +109,10 @@ export interface Dictionary {
     approvedBanner: string;
     viewInDirectory: string;
     engineTag: string;
+    equipmentKitLabel: string;
+    kitMac: string;
+    kitThinkpad: string;
+    kitByod: string;
   };
   leave: {
     title: string;
@@ -156,6 +160,18 @@ export interface Dictionary {
     submittedViaLabel: string;
     selfServiceFeedback: string;
     noRequests: string;
+    manualEntryToggle: string;
+    naturalEntryToggle: string;
+    leaveTypeLabel: string;
+    typeAnnual: string;
+    typeSick: string;
+    typeUnpaid: string;
+    startDateLabel: string;
+    endDateLabel: string;
+    reasonLabel: string;
+    calendarPrevBtn: string;
+    calendarNextBtn: string;
+    calendarOutsideLabel: string;
   };
   offboarding: {
     title: string;
@@ -224,6 +240,12 @@ export interface Dictionary {
     addHardwarePlaceholder: string;
     saveEmployeeBtn: string;
     savedToast: string;
+    addEmployeeBtn: string;
+    addEmployeeTitle: string;
+    exportCsvBtn: string;
+    csvExportedSuccess: string;
+    employeeAddedSuccess: string;
+    startDateLabel: string;
   };
   settings: {
     title: string;
@@ -242,6 +264,10 @@ export interface Dictionary {
     policySectionTitle: string;
     annualDaysLabel: string;
     coverageThresholdLabel: string;
+    probationDaysLabel: string;
+    salaryBandsToggle: string;
+    minEur: string;
+    maxEur: string;
     webhookLabel: string;
     webhookPlaceholder: string;
     webhookHint: string;
@@ -454,6 +480,10 @@ export const en: Dictionary = {
     approvedBanner: "Employee created and onboarding notifications dispatched.",
     viewInDirectory: "View in Directory",
     engineTag: "Parser",
+    equipmentKitLabel: "Workstation Kit",
+    kitMac: "MacBook Pro 14 M3 + Keycard",
+    kitThinkpad: "ThinkPad X1 Carbon + YubiKey",
+    kitByod: "Remote / BYOD (Own Laptop)",
   },
   leave: {
     title: "Leave Requests & Team Overlap Engine",
@@ -504,6 +534,18 @@ export const en: Dictionary = {
     selfServiceFeedback:
       "Self-service request submitted. Automated conflict check attached for your manager.",
     noRequests: "No leave requests match this filter.",
+    manualEntryToggle: "Pick dates directly",
+    naturalEntryToggle: "Use natural language / AI",
+    leaveTypeLabel: "Leave Type",
+    typeAnnual: "Annual Paid Leave",
+    typeSick: "Medical / Sick Leave",
+    typeUnpaid: "Unpaid Leave",
+    startDateLabel: "Start Date",
+    endDateLabel: "End Date",
+    reasonLabel: "Reason (optional)",
+    calendarPrevBtn: "Previous 2 months",
+    calendarNextBtn: "Next 2 months",
+    calendarOutsideLabel: "Outside window",
   },
   offboarding: {
     title: "Employee Offboarding & Liquidation",
@@ -576,6 +618,12 @@ export const en: Dictionary = {
     addHardwarePlaceholder: "Device name (e.g. Monitor 27)",
     saveEmployeeBtn: "Save Changes",
     savedToast: "Employee record updated.",
+    addEmployeeBtn: "Add Employee",
+    addEmployeeTitle: "Add New Employee",
+    exportCsvBtn: "Export CSV",
+    csvExportedSuccess: "Team directory exported (.CSV)",
+    employeeAddedSuccess: "Employee added to directory",
+    startDateLabel: "Start Date",
   },
   settings: {
     title: "AI Engine & Policy Settings",
@@ -596,6 +644,10 @@ export const en: Dictionary = {
     policySectionTitle: "Company Leave Policy & Outbox Webhook",
     annualDaysLabel: "Standard Annual Leave (Days)",
     coverageThresholdLabel: "Min Coverage Warning Threshold (%)",
+    probationDaysLabel: "Probation Period (Days)",
+    salaryBandsToggle: "Department Salary Bands (EUR / month)",
+    minEur: "Min EUR",
+    maxEur: "Max EUR",
     webhookLabel: "Real Webhook URL (Slack / Discord / JSON Endpoint, optional)",
     webhookPlaceholder: "https://hooks.slack.com/services/...",
     webhookHint:

@@ -3,6 +3,7 @@ import {
   CompanyPolicy,
   Department,
   Employee,
+  HardwareAsset,
   LeaveRequest,
   LiquidationResult,
   Locale,
@@ -13,6 +14,77 @@ import {
   TerminationReason,
 } from "../storage/types";
 import { addDaysIso } from "./calendar";
+
+export type WorkstationKit = "macbook" | "thinkpad" | "byod";
+
+/**
+ * Resolves the active manager/lead for a department from live company roster.
+ */
+export function resolveDepartmentApprover(
+  employees: Employee[],
+  department: Department
+): string {
+  const active = employees.filter((e) => e.status === "active");
+  const deptSenior = active.find(
+    (e) =>
+      e.department === department &&
+      /\b(head|lead|director|controller)\b/i.test(e.role)
+  );
+  if (deptSenior) return deptSenior.fullName;
+
+  const deptManager = active.find(
+    (e) => e.department === department && /\bmanager\b/i.test(e.role)
+  );
+  if (deptManager) return deptManager.fullName;
+
+  const deptMember = active.find((e) => e.department === department);
+  if (deptMember) return deptMember.fullName;
+
+  const fallbackLead = active.find((e) =>
+    /\b(head|lead|director|controller|manager)\b/i.test(e.role)
+  );
+  return fallbackLead?.fullName ?? "Operations Lead";
+}
+
+export function buildOnboardingHardware(
+  empId: string,
+  kit: WorkstationKit
+): HardwareAsset[] {
+  const suffix = empId.slice(-4).toUpperCase();
+  if (kit === "byod") {
+    return [];
+  }
+  if (kit === "thinkpad") {
+    return [
+      {
+        id: `hw-${empId}-1`,
+        name: "ThinkPad X1 Carbon",
+        serialNumber: `SN-TP-${suffix}`,
+        returned: false,
+      },
+      {
+        id: `hw-${empId}-2`,
+        name: "YubiKey 5C NFC",
+        serialNumber: `YK-${suffix}`,
+        returned: false,
+      },
+    ];
+  }
+  return [
+    {
+      id: `hw-${empId}-1`,
+      name: "MacBook Pro 14 M3",
+      serialNumber: `SN-NEW-${suffix}`,
+      returned: false,
+    },
+    {
+      id: `hw-${empId}-2`,
+      name: "Office Keycard (Queued)",
+      serialNumber: `KEY-${empId.slice(-3).toUpperCase()}`,
+      returned: false,
+    },
+  ];
+}
 
 export function checkSalaryBudgetBand(
   department: Department,
@@ -73,7 +145,10 @@ export function buildProbationMilestones(
   };
 }
 
-export function buildOnboardingTasks(candidate: ParsedCandidate): OnboardingTask[] {
+export function buildOnboardingTasks(
+  candidate: ParsedCandidate,
+  kit: WorkstationKit = "macbook"
+): OnboardingTask[] {
   const deptChannel =
     candidate.department === "Engineering"
       ? "#engineering"
@@ -112,6 +187,37 @@ export function buildOnboardingTasks(candidate: ParsedCandidate): OnboardingTask
             automated: true,
           };
 
+  const hardwareTask: OnboardingTask =
+    kit === "byod"
+      ? {
+          id: "ob-4",
+          titleEn: "Send remote VPN & security profile setup guide (BYOD / own laptop)",
+          titleRo: "Trimitere ghid VPN și securitate remote (BYOD / laptop propriu)",
+          owner: "System Auto-Queued",
+          category: "hardware",
+          completed: true,
+          automated: true,
+        }
+      : kit === "thinkpad"
+        ? {
+            id: "ob-4",
+            titleEn: "Assign ThinkPad X1 Carbon workstation and YubiKey 5C NFC",
+            titleRo: "Alocare laptop ThinkPad X1 Carbon și cheie YubiKey 5C NFC",
+            owner: "IT / Manager Confirm",
+            category: "hardware",
+            completed: false,
+            automated: false,
+          }
+        : {
+            id: "ob-4",
+            titleEn: "Assign MacBook Pro 14 M3 workstation and Office Keycard",
+            titleRo: "Alocare laptop MacBook Pro 14 M3 și cartelă acces birou",
+            owner: "IT / Manager Confirm",
+            category: "hardware",
+            completed: false,
+            automated: false,
+          };
+
   return [
     {
       id: "ob-1",
@@ -132,15 +238,7 @@ export function buildOnboardingTasks(candidate: ParsedCandidate): OnboardingTask
       automated: true,
     },
     toolTask,
-    {
-      id: "ob-4",
-      titleEn: "Assign MacBook Pro workstation and Office Keycard",
-      titleRo: "Alocare laptop MacBook Pro și cartelă acces birou",
-      owner: "IT / Manager Confirm",
-      category: "hardware",
-      completed: false,
-      automated: false,
-    },
+    hardwareTask,
     {
       id: "ob-5",
       titleEn: "Schedule Day-1 welcome brief and Day-30 / Day-80 probation checks",

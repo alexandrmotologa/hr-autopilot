@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createSeedState } from "@/lib/data/seed";
 import { answerHrQuestion } from "@/lib/domain/qa-assistant";
-import { buildLeaveIcsContent, checkSalaryBudgetBand } from "@/lib/domain/workflows";
+import {
+  buildLeaveIcsContent,
+  buildOnboardingHardware,
+  buildOnboardingTasks,
+  checkSalaryBudgetBand,
+  resolveDepartmentApprover,
+} from "@/lib/domain/workflows";
 import {
   applyCompleteProbationMilestone,
   applyDecideLeaveRequest,
@@ -70,5 +76,36 @@ describe("workflows, state mutations, ICS export & zero-hallucination QA", () =>
 
     const resRo = answerHrQuestion("Cine este în concediu de maternitate?", state, "ro");
     expect(resRo.answer).toContain("Natalia Gherasim");
+  });
+
+  it("supports custom workstation kits and dynamic department approver lookup", () => {
+    const state = createSeedState();
+    expect(resolveDepartmentApprover(state.employees, "Sales & Growth")).toBe("Igor Sava");
+
+    const withoutIgor = state.employees.map((emp) =>
+      emp.fullName === "Igor Sava" ? { ...emp, status: "offboarded" as const } : emp
+    );
+    const nextSalesApprover = resolveDepartmentApprover(withoutIgor, "Sales & Growth");
+    expect(nextSalesApprover).not.toBe("Igor Sava");
+
+    expect(buildOnboardingHardware("emp-99", "byod")).toHaveLength(0);
+    expect(buildOnboardingHardware("emp-99", "thinkpad")[0].name).toBe("ThinkPad X1 Carbon");
+
+    const byodTasks = buildOnboardingTasks(
+      {
+        fullName: "Test Dev",
+        email: "test.dev@nordicsoft.md",
+        role: "Backend Engineer",
+        department: "Engineering",
+        monthlySalaryEur: 2500,
+        startDate: "2026-09-01",
+        contractType: "B2B Contractor",
+        skills: ["TypeScript"],
+        summaryEn: "Summary",
+        summaryRo: "Rezumat",
+      },
+      "byod"
+    );
+    expect(byodTasks.find((t) => t.id === "ob-4")?.automated).toBe(true);
   });
 });

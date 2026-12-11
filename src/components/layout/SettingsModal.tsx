@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useHr } from "@/lib/storage/store";
-import { AiProviderChoice } from "@/lib/storage/types";
+import { AiProviderChoice, Department, DepartmentSalaryBandsSchema } from "@/lib/storage/types";
+import { z } from "zod";
+
+type SalaryBands = z.infer<typeof DepartmentSalaryBandsSchema>;
 
 interface SettingsModalProps {
   open: boolean;
@@ -21,11 +24,46 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const [coverageThreshold, setCoverageThreshold] = useState(
     state.policy.coverageWarningThresholdPercent
   );
+  const [probationDays, setProbationDays] = useState(state.policy.probationDays);
+  const [salaryBands, setSalaryBands] = useState<SalaryBands>(
+    () => ({
+      Engineering: { ...state.policy.departmentSalaryBands.Engineering },
+      "Sales & Growth": { ...state.policy.departmentSalaryBands["Sales & Growth"] },
+      "Operations & Finance": { ...state.policy.departmentSalaryBands["Operations & Finance"] },
+    })
+  );
 
   if (!open) return null;
 
+  const updateBand = (dept: Department, bound: "min" | "max", value: number) => {
+    setSalaryBands((prev) => ({
+      ...prev,
+      [dept]: {
+        ...prev[dept],
+        [bound]: Math.max(300, Number(value) || 0),
+      },
+    }));
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const normalizedBands: SalaryBands = {
+      Engineering: {
+        min: salaryBands.Engineering.min,
+        max: Math.max(salaryBands.Engineering.min, salaryBands.Engineering.max),
+      },
+      "Sales & Growth": {
+        min: salaryBands["Sales & Growth"].min,
+        max: Math.max(salaryBands["Sales & Growth"].min, salaryBands["Sales & Growth"].max),
+      },
+      "Operations & Finance": {
+        min: salaryBands["Operations & Finance"].min,
+        max: Math.max(
+          salaryBands["Operations & Finance"].min,
+          salaryBands["Operations & Finance"].max
+        ),
+      },
+    };
     await updateSettings(
       {
         provider,
@@ -39,6 +77,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
           100,
           Math.max(30, Number(coverageThreshold) || 70)
         ),
+        probationDays: Math.min(180, Math.max(30, Number(probationDays) || 90)),
+        departmentSalaryBands: normalizedBands,
       }
     );
     pushToast({
@@ -141,7 +181,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
               {dict.settings.policySectionTitle}
             </h3>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <label
                   htmlFor="policy-annual-days"
@@ -177,7 +217,59 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A]"
                 />
               </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="policy-probation-days"
+                  className="block text-xs font-medium text-[#0F172A]"
+                >
+                  {dict.settings.probationDaysLabel}
+                </label>
+                <input
+                  id="policy-probation-days"
+                  type="number"
+                  min={30}
+                  max={180}
+                  value={probationDays}
+                  onChange={(e) => setProbationDays(Number(e.target.value))}
+                  className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A]"
+                />
+              </div>
             </div>
+
+            <details className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+              <summary className="cursor-pointer text-xs font-semibold text-[#0F172A]">
+                {dict.settings.salaryBandsToggle}
+              </summary>
+              <div className="mt-3 space-y-2.5">
+                {(["Engineering", "Sales & Growth", "Operations & Finance"] as Department[]).map(
+                  (dept) => (
+                    <div
+                      key={dept}
+                      className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:items-center"
+                    >
+                      <span className="text-xs font-medium text-[#475569]">{dept}</span>
+                      <input
+                        type="number"
+                        min={300}
+                        aria-label={`${dept} ${dict.settings.minEur}`}
+                        value={salaryBands[dept].min}
+                        onChange={(e) => updateBand(dept, "min", Number(e.target.value))}
+                        className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                      />
+                      <input
+                        type="number"
+                        min={300}
+                        aria-label={`${dept} ${dict.settings.maxEur}`}
+                        value={salaryBands[dept].max}
+                        onChange={(e) => updateBand(dept, "max", Number(e.target.value))}
+                        className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                      />
+                    </div>
+                  )
+                )}
+              </div>
+            </details>
 
             <div className="space-y-1.5">
               <label

@@ -8,9 +8,11 @@ import { CANDIDATE_PRESETS } from "@/lib/data/seed";
 import { formatContractTypeLabel, formatEngineLabel } from "@/lib/i18n/labels";
 import {
   buildOfferLetterText,
+  buildOnboardingHardware,
   buildOnboardingTasks,
   buildProbationMilestones,
   checkSalaryBudgetBand,
+  WorkstationKit,
 } from "@/lib/domain/workflows";
 import { useHr } from "@/lib/storage/store";
 import {
@@ -40,6 +42,9 @@ export default function OnboardingPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [engineUsed, setEngineUsed] = useState<string>("deterministic-fallback");
   const [candidate, setCandidate] = useState<ParsedCandidate | null>(null);
+  const [kitOverride, setKitOverride] = useState<WorkstationKit | null>(null);
+  const workstationKit: WorkstationKit =
+    kitOverride ?? (candidate?.contractType === "B2B Contractor" ? "byod" : "macbook");
   const [activeTab, setActiveTab] = useState<"offer" | "tasks">("offer");
   const [taskChecked, setTaskChecked] = useState<Record<string, boolean>>({});
 
@@ -181,8 +186,8 @@ export default function OnboardingPage() {
 
   const tasks = useMemo(() => {
     if (!candidate) return [];
-    return buildOnboardingTasks(candidate);
-  }, [candidate]);
+    return buildOnboardingTasks(candidate, workstationKit);
+  }, [candidate, workstationKit]);
 
   const offerText = useMemo(() => {
     if (!candidate) return "";
@@ -220,20 +225,7 @@ export default function OnboardingPage() {
       annualLeaveUsedYtd: 0,
       managerName: approverName.split(" (")[0],
       tools,
-      hardware: [
-        {
-          id: `hw-${empId}-1`,
-          name: "MacBook Pro 14 M3",
-          serialNumber: `SN-NEW-${empId.slice(-4).toUpperCase()}`,
-          returned: false,
-        },
-        {
-          id: `hw-${empId}-2`,
-          name: "Office Keycard (Queued)",
-          serialNumber: `KEY-${empId.slice(-3).toUpperCase()}`,
-          returned: false,
-        },
-      ],
+      hardware: buildOnboardingHardware(empId, workstationKit),
       skills: candidate.skills,
       probationEndDate: probation.probationEndDate,
       probationMilestones: probation.milestones,
@@ -535,6 +527,22 @@ export default function OnboardingPage() {
                   }
                   className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
                 />
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="cand-kit" className="block text-xs font-medium text-[#0F172A]">
+                  {dict.onboarding.equipmentKitLabel}
+                </label>
+                <select
+                  id="cand-kit"
+                  value={workstationKit}
+                  onChange={(e) => setKitOverride(e.target.value as WorkstationKit)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                >
+                  <option value="macbook">{dict.onboarding.kitMac}</option>
+                  <option value="thinkpad">{dict.onboarding.kitThinkpad}</option>
+                  <option value="byod">{dict.onboarding.kitByod}</option>
+                </select>
               </div>
             </div>
 

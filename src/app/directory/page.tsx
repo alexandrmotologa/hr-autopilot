@@ -1,15 +1,24 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, Loader2, Pencil, Plus, Search, X } from "lucide-react";
+import { CheckCircle2, Download, Loader2, Pencil, Plus, Search, UserPlus, X } from "lucide-react";
+import { buildProbationMilestones, resolveDepartmentApprover } from "@/lib/domain/workflows";
+import { downloadTextFile } from "@/lib/utils/download";
 import { useHr } from "@/lib/storage/store";
 import { Department, Employee, EmployeeStatus, HardwareAsset } from "@/lib/storage/types";
 
+function escapeCsvCell(value: string | number): string {
+  const str = String(value ?? "");
+  const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
 export default function DirectoryPage() {
-  const { state, dict, updateEmployee, pushToast } = useHr();
+  const { state, dict, addEmployee, updateEmployee, pushToast } = useHr();
   const [query, setQuery] = useState("");
   const [deptFilter, setDeptFilter] = useState<"all" | Department>("all");
   const [editing, setEditing] = useState<Employee | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
   const [newHardwareName, setNewHardwareName] = useState("");
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -57,6 +66,7 @@ export default function DirectoryPage() {
   };
 
   const openEditor = (emp: Employee) => {
+    setIsAdding(false);
     setEditing({
       ...emp,
       hardware: emp.hardware.map((h) => ({ ...h })),
@@ -67,27 +77,121 @@ export default function DirectoryPage() {
     setNewHardwareName("");
   };
 
+  const openCreator = () => {
+    const id = `emp-${Date.now().toString(36)}`;
+    const today = new Date().toISOString().slice(0, 10);
+    setIsAdding(true);
+    setEditing({
+      id,
+      fullName: "",
+      email: "",
+      role: "",
+      department: "Engineering",
+      monthlySalaryEur: 2200,
+      startDate: today,
+      status: "active",
+      contractType: "Full-Time CIM",
+      annualLeaveTotal: state.policy.annualLeaveStandardDays,
+      annualLeaveRemaining: state.policy.annualLeaveStandardDays,
+      annualLeaveUsedYtd: 0,
+      managerName: resolveDepartmentApprover(state.employees, "Engineering"),
+      tools: ["Google Workspace", "Slack"],
+      hardware: [],
+      skills: [],
+      probationMilestones: [],
+    });
+    setNewHardwareName("");
+  };
+
   const handleSaveEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing || saving) return;
     setSaving(true);
     try {
-      const updatedName = editing.fullName;
-      await updateEmployee({
-        employee: editing,
-        updatedBy: "Operations Manager",
-      });
+      const updatedName = editing.fullName.trim();
+      if (isAdding) {
+        const probation = buildProbationMilestones(
+          editing.startDate,
+          editing.id,
+          state.policy.probationDays
+        );
+        const createdEmp: Employee = {
+          ...editing,
+          fullName: updatedName,
+          email:
+            editing.email.trim() ||
+            `${updatedName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@nordicsoft.md`,
+          probationEndDate: probation.probationEndDate,
+          probationMilestones: probation.milestones,
+        };
+        await addEmployee(createdEmp, resolveDepartmentApprover(state.employees, createdEmp.department));
+        pushToast({
+          tone: "success",
+          title: dict.feedback.directoryUpdatedSuccess,
+          description: `${dict.directory.employeeAddedSuccess}: ${updatedName}`,
+        });
+      } else {
+        await updateEmployee({
+          employee: editing,
+          updatedBy: "Operations Manager",
+        });
+        pushToast({
+          tone: "success",
+          title: dict.feedback.directoryUpdatedSuccess,
+          description: updatedName,
+        });
+      }
       setEditing(null);
+      setIsAdding(false);
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 3000);
-      pushToast({
-        tone: "success",
-        title: dict.feedback.directoryUpdatedSuccess,
-        description: updatedName,
-      });
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      "Full Name",
+      "Email",
+      "Role",
+      "Department",
+      "Status",
+      "Contract Type",
+      "Monthly Salary (EUR)",
+      "Leave Remaining",
+      "Leave Total",
+      "Start Date",
+      "Manager",
+    ];
+    const rows = filteredEmployees.map((emp) =>
+      [
+        emp.fullName,
+        emp.email,
+        emp.role,
+        emp.department,
+        emp.status,
+        emp.contractType,
+        emp.monthlySalaryEur,
+        emp.annualLeaveRemaining,
+        emp.annualLeaveTotal,
+        emp.startDate,
+        emp.managerName ?? "",
+      ]
+        .map(escapeCsvCell)
+        .join(",")
+    );
+    const csv = `\uFEFF${headers.map(escapeCsvCell).join(",")}\r\n${rows.join("\r\n")}`;
+    downloadTextFile(
+      `nordicsoft-roster-${new Date().toISOString().slice(0, 10)}.csv`,
+      csv,
+      "text/csv;charset=utf-8"
+    );
+    pushToast({
+      tone: "success",
+      title: dict.directory.csvExportedSuccess,
+      description: `${filteredEmployees.length} ${dict.directory.colEmployee}`,
+    });
   };
 
   const handleAddHardware = () => {
@@ -173,7 +277,7 @@ export default function DirectoryPage() {
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(["all", "Engineering", "Sales & Growth", "Operations & Finance"] as const).map(
             (dept) => (
               <button
@@ -190,6 +294,22 @@ export default function DirectoryPage() {
               </button>
             )
           )}
+          <button
+            type="button"
+            onClick={openCreator}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            <span>{dict.directory.addEmployeeBtn}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            <Download className="h-3.5 w-3.5 text-[#475569]" />
+            <span>{dict.directory.exportCsvBtn}</span>
+          </button>
         </div>
       </div>
 
@@ -302,13 +422,20 @@ export default function DirectoryPage() {
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
                 <h2 id="edit-employee-title" className="text-lg font-semibold text-[#0F172A]">
-                  {dict.directory.editTitle}: {editing.fullName}
+                  {isAdding
+                    ? dict.directory.addEmployeeTitle
+                    : `${dict.directory.editTitle}: ${editing.fullName}`}
                 </h2>
-                <p className="font-mono-tabular text-xs text-[#475569]">{editing.email}</p>
+                {!isAdding && (
+                  <p className="font-mono-tabular text-xs text-[#475569]">{editing.email}</p>
+                )}
               </div>
               <button
                 type="button"
-                onClick={() => setEditing(null)}
+                onClick={() => {
+                  setEditing(null);
+                  setIsAdding(false);
+                }}
                 aria-label={dict.common.close}
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               >
@@ -318,6 +445,36 @@ export default function DirectoryPage() {
 
             <form onSubmit={(e) => void handleSaveEmployee(e)} className="mt-4 space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {isAdding && (
+                  <>
+                    <div className="space-y-1">
+                      <label htmlFor="add-full-name" className="block text-xs font-medium text-[#0F172A]">
+                        {dict.onboarding.fullName}
+                      </label>
+                      <input
+                        id="add-full-name"
+                        type="text"
+                        required
+                        value={editing.fullName}
+                        onChange={(e) => setEditing({ ...editing, fullName: e.target.value })}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="add-email" className="block text-xs font-medium text-[#0F172A]">
+                        {dict.onboarding.email}
+                      </label>
+                      <input
+                        id="add-email"
+                        type="email"
+                        required
+                        value={editing.email}
+                        onChange={(e) => setEditing({ ...editing, email: e.target.value })}
+                        className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                      />
+                    </div>
+                  </>
+                )}
                 <div className="space-y-1 sm:col-span-2">
                   <label htmlFor="edit-role" className="block text-xs font-medium text-[#0F172A]">
                     {dict.onboarding.role}

@@ -90,6 +90,7 @@ interface HrContextValue {
     approvedBy: string;
     aiEngine: string;
   }) => Promise<void>;
+  addEmployee: (employee: Employee, addedBy: string) => Promise<void>;
   updateEmployee: (params: {
     employee: Employee;
     updatedBy: string;
@@ -551,8 +552,14 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
           recipient: employee.email,
           subject: `Welcome to NordicSoft Operations - Offer & Day-1 Onboarding Pack`,
           subjectRo: `Bun venit la NordicSoft Operations - Ofertă și Pachet Ziua 1`,
-          bodyPreview: `Your ${employee.contractType} offer (${employee.monthlySalaryEur} EUR/mo) has been approved. Accounts & MacBook provisioning started.`,
-          bodyPreviewRo: `Oferta ta (${employee.contractType}, ${employee.monthlySalaryEur} EUR/lună) a fost aprobată. Configurarea conturilor și a laptopului MacBook a pornit.`,
+          bodyPreview:
+            employee.hardware.length > 0
+              ? `Your ${employee.contractType} offer (${employee.monthlySalaryEur} EUR/mo) has been approved. Accounts & ${employee.hardware[0].name} provisioning started.`
+              : `Your ${employee.contractType} offer (${employee.monthlySalaryEur} EUR/mo) has been approved. Corporate accounts & remote access provisioning started.`,
+          bodyPreviewRo:
+            employee.hardware.length > 0
+              ? `Oferta ta (${employee.contractType}, ${employee.monthlySalaryEur} EUR/lună) a fost aprobată. Configurarea conturilor și a echipamentului ${employee.hardware[0].name} a pornit.`
+              : `Oferta ta (${employee.contractType}, ${employee.monthlySalaryEur} EUR/lună) a fost aprobată. Configurarea conturilor și a accesului remote a pornit.`,
           payloadJson: {
             to: employee.email,
             salaryEur: employee.monthlySalaryEur,
@@ -584,6 +591,41 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [persistLocal, prepareOutboxMessage, syncRemote, workspaceId]
+  );
+
+  const addEmployee = useCallback(
+    async (employee: Employee, addedBy: string) => {
+      const auditEvent: AuditEvent = {
+        id: makeId("aud"),
+        timestamp: new Date().toISOString(),
+        actor: "HUMAN_APPROVED",
+        actorName: addedBy,
+        workflow: "system",
+        summaryEn: `Added employee ${employee.fullName} (${employee.role}, ${employee.department}) to directory.`,
+        summaryRo: `Adăugat angajatul ${employee.fullName} (${employee.role}, ${employee.department}) în director.`,
+        minutesSaved: 10,
+      };
+
+      persistLocal((prev) => {
+        const withEmp = applyCreateEmployee(prev, employee);
+        return {
+          ...withEmp,
+          auditLog: [auditEvent, ...withEmp.auditLog],
+          metrics: {
+            automatedTasksCount: withEmp.metrics.automatedTasksCount + 1,
+            minutesSavedTotal: withEmp.metrics.minutesSavedTotal + 10,
+          },
+        };
+      });
+
+      await syncRemote(workspaceId, {
+        type: "create_employee",
+        employee,
+        auditEvents: [auditEvent],
+        outboxMessages: [],
+      });
+    },
+    [persistLocal, syncRemote, workspaceId]
   );
 
   const updateEmployee = useCallback(
@@ -932,6 +974,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
       dispatchOutbox,
       recordAudit,
       approveOnboarding,
+      addEmployee,
       updateEmployee,
       submitLeave,
       decideLeave,
@@ -960,6 +1003,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
       dispatchOutbox,
       recordAudit,
       approveOnboarding,
+      addEmployee,
       updateEmployee,
       submitLeave,
       decideLeave,
