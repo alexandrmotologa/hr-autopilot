@@ -496,7 +496,9 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
           channel: "slack",
           recipient: "#general",
           subject: `Welcome ${employee.fullName} to ${employee.department}`,
+          subjectRo: `Bun venit ${employee.fullName} în echipa ${employee.department}`,
           bodyPreview: `Offer approved by ${approvedBy}. Start date ${employee.startDate}. IT provisioning queued for ${employee.email}.`,
+          bodyPreviewRo: `Ofertă aprobată de ${approvedBy}. Data de început ${employee.startDate}. Configurarea IT a fost programată pentru ${employee.email}.`,
           payloadJson: {
             channel: "#general",
             employee: employee.fullName,
@@ -511,7 +513,9 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
           channel: "email",
           recipient: employee.email,
           subject: `Welcome to NordicSoft Operations - Offer & Day-1 Onboarding Pack`,
+          subjectRo: `Bun venit la NordicSoft Operations - Ofertă și Pachet Ziua 1`,
           bodyPreview: `Your ${employee.contractType} offer (${employee.monthlySalaryEur} EUR/mo) has been approved. Accounts & MacBook provisioning started.`,
+          bodyPreviewRo: `Oferta ta (${employee.contractType}, ${employee.monthlySalaryEur} EUR/lună) a fost aprobată. Configurarea conturilor și a laptopului MacBook a pornit.`,
           payloadJson: {
             to: employee.email,
             salaryEur: employee.monthlySalaryEur,
@@ -603,7 +607,9 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
               ? "#sales-approvals"
               : "#ops-approvals",
         subject: `Leave Request: ${request.employeeName} (${request.startDate} - ${request.endDate})`,
+        subjectRo: `Cerere concediu: ${request.employeeName} (${request.startDate} - ${request.endDate})`,
         bodyPreview: `Verdict: ${request.verdict}. Coverage: ${request.coveragePercent}%. Overlaps: ${request.overlappingEmployeeNames.join(", ") || "None"}.`,
+        bodyPreviewRo: `Verdict: ${request.verdict}. Acoperire echipă: ${request.coveragePercent}%. Suprapuneri: ${request.overlappingEmployeeNames.join(", ") || "Niciuna"}.`,
         payloadJson: {
           requestId: request.id,
           employee: request.employeeName,
@@ -675,10 +681,18 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
           decision === "approved"
             ? `Leave Approved: ${target.startDate} to ${target.endDate}`
             : `Leave Update: Alternative Dates Suggested`,
+        subjectRo:
+          decision === "approved"
+            ? `Concediu aprobat: ${target.startDate} - ${target.endDate}`
+            : `Actualizare concediu: date alternative propuse`,
         bodyPreview:
           decision === "approved"
             ? `Approved by ${decidedBy}. ${target.businessDays} business days deducted. Calendar invite (.ics) ready.`
             : decisionNote ?? `Declined by ${decidedBy} due to team coverage conflict.`,
+        bodyPreviewRo:
+          decision === "approved"
+            ? `Aprobat de ${decidedBy}. ${target.businessDays} zile lucrătoare scăzute din sold. Invitația (.ics) este pregătită.`
+            : decisionNote ?? `Respins de ${decidedBy} din cauza suprapunerii din departament.`,
         payloadJson: {
           requestId,
           decision,
@@ -753,7 +767,9 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
           channel: "webhook",
           recipient: "it-security-sso-webhook",
           subject: `Schedule 18:00 Access Revocation: ${employee.email}`,
+          subjectRo: `Programare revocare accese la 18:00: ${employee.email}`,
           bodyPreview: `Suspend Google Workspace SSO and revoke tokens for ${employee.tools.join(", ")} on ${lastWorkingDay} 18:00.`,
+          bodyPreviewRo: `Suspendare SSO Google Workspace și revocare tokenuri (${employee.tools.join(", ")}) pe ${lastWorkingDay} la 18:00.`,
           payloadJson: {
             event: "employee.offboarding.revoke",
             employeeId: employee.id,
@@ -767,7 +783,9 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
           channel: "email",
           recipient: "sergiu.lungu@nordicsoft.md",
           subject: `Final Liquidation Summary: ${employee.fullName} (${liquidation.totalSettlementEur.toFixed(2)} EUR)`,
+          subjectRo: `Rezumat lichidare finală: ${employee.fullName} (${liquidation.totalSettlementEur.toFixed(2)} EUR)`,
           bodyPreview: `Reason: ${reason}. Unused leave payout: ${liquidation.unusedLeavePayoutEur.toFixed(2)} EUR. Final month salary: ${liquidation.finalMonthSalaryEur.toFixed(2)} EUR.`,
+          bodyPreviewRo: `Motiv: ${reason === "resignation" ? "demisie" : reason === "mutual_agreement" ? "acordul părților" : "expirare contract"}. Compensație concediu nefolosit: ${liquidation.unusedLeavePayoutEur.toFixed(2)} EUR. Salariu ultima lună: ${liquidation.finalMonthSalaryEur.toFixed(2)} EUR.`,
           payloadJson: {
             employee: employee.fullName,
             reason,

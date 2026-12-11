@@ -155,7 +155,9 @@ interface OutboxRow {
   channel: OutboxMessage["channel"];
   recipient: string;
   subject: string;
+  subject_ro: string | null;
   body_preview: string;
+  body_preview_ro: string | null;
   payload_json: Record<string, unknown>;
   delivery_status: OutboxMessage["deliveryStatus"];
   workflow: OutboxMessage["workflow"];
@@ -307,7 +309,9 @@ function mapOutboxToRow(workspaceId: string, msg: OutboxMessage): OutboxRow {
     channel: msg.channel,
     recipient: msg.recipient,
     subject: msg.subject,
+    subject_ro: msg.subjectRo ?? null,
     body_preview: msg.bodyPreview,
+    body_preview_ro: msg.bodyPreviewRo ?? null,
     payload_json: msg.payloadJson,
     delivery_status: msg.deliveryStatus,
     workflow: msg.workflow,
@@ -321,7 +325,9 @@ function mapRowToOutbox(row: OutboxRow): OutboxMessage {
     channel: row.channel,
     recipient: row.recipient,
     subject: row.subject,
+    subjectRo: row.subject_ro ?? undefined,
     bodyPreview: row.body_preview,
+    bodyPreviewRo: row.body_preview_ro ?? undefined,
     payloadJson: row.payload_json ?? {},
     deliveryStatus: row.delivery_status,
     workflow: row.workflow,

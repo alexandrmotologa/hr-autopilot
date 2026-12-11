@@ -511,8 +511,11 @@ export function createSeedState(): HrAppState {
         channel: "slack",
         recipient: "#sales-approvals",
         subject: "Leave Request Pending: Mihai Cojocaru (Sept 14-18)",
+        subjectRo: "Cerere concediu în așteptare: Mihai Cojocaru (14-18 sept)",
         bodyPreview:
           "AUTO_ELIGIBLE: 5 business days requested. Balance 19 -> 14 days. Sales coverage remains 75%.",
+        bodyPreviewRo:
+          "ELIGIBIL AUTO: 5 zile lucrătoare solicitate. Sold 19 -> 14 zile. Acoperirea Sales rămâne 75%.",
         payloadJson: {
           channel: "#sales-approvals",
           employee: "Mihai Cojocaru",
@@ -529,8 +532,11 @@ export function createSeedState(): HrAppState {
         channel: "email",
         recipient: "elena.moraru@nordicsoft.md",
         subject: "Leave Approved: Aug 11 - Aug 13, 2026",
+        subjectRo: "Concediu aprobat: 11 - 13 aug 2026",
         bodyPreview:
           "Your 3-day annual leave request was approved by Alina Lungu. Calendar invite (.ics) attached.",
+        bodyPreviewRo:
+          "Cererea ta de concediu anual (3 zile) a fost aprobată de Alina Lungu. Invitația de calendar (.ics) este atașată.",
         payloadJson: {
           to: "elena.moraru@nordicsoft.md",
           approvedBy: "Alina Lungu",

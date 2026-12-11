@@ -83,9 +83,13 @@ export function AuditOutboxPanels() {
                           : dict.common.loggedLocal}
                     </span>
                   </div>
-                  <p className="mt-1.5 font-medium text-[#0F172A]">{item.subject}</p>
+                  <p className="mt-1.5 font-medium text-[#0F172A]">
+                    {state.locale === "ro" && item.subjectRo ? item.subjectRo : item.subject}
+                  </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-[#475569]">
-                    {item.bodyPreview}
+                    {state.locale === "ro" && item.bodyPreviewRo
+                      ? item.bodyPreviewRo
+                      : item.bodyPreview}
                   </p>
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span className="font-mono-tabular text-[11px] text-slate-500">
