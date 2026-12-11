@@ -14,6 +14,10 @@ export interface Dictionary {
     storageSupabase: string;
     storageLocal: string;
     rateLimitNotice: string;
+    rateLimitTitle2m: string;
+    rateLimitTitleDaily: string;
+    rateLimitBody: string;
+    rateLimitDismiss: string;
     skipToMain: string;
     resetDemo: string;
     resetDone: string;
@@ -290,6 +294,10 @@ export const en: Dictionary = {
     storageSupabase: "Supabase Cloud",
     storageLocal: "Local Sandbox",
     rateLimitNotice: "AI limit reached (5 / 2 min). Switched to deterministic engine.",
+    rateLimitTitle2m: "AI Burst Limit Reached (5 / 2 min)",
+    rateLimitTitleDaily: "Daily AI Limit Reached (25 / day)",
+    rateLimitBody: "Running on deterministic parser automatically. AI resets in",
+    rateLimitDismiss: "Dismiss notice",
     skipToMain: "Skip to main content",
     resetDemo: "Reset Demo Data",
     resetDone: "Demo data restored",

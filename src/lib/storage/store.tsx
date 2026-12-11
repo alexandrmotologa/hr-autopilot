@@ -43,6 +43,10 @@ const DEFAULT_SETTINGS: AiSettings = {
   webhookUrl: "",
 };
 
+export interface RateLimitNoticeState extends RateLimitInfo {
+  expiresAtMs: number;
+}
+
 interface HrContextValue {
   state: HrAppState;
   hydrated: boolean;
@@ -50,7 +54,7 @@ interface HrContextValue {
   workspaceId: string;
   serverProviders: string[];
   telegramConfigured: boolean;
-  lastRateLimit: RateLimitInfo | null;
+  lastRateLimit: RateLimitNoticeState | null;
   dict: Dictionary;
   settings: AiSettings;
   setLocale: (locale: Locale) => void;
@@ -58,6 +62,7 @@ interface HrContextValue {
   updateSettings: (next: AiSettings, policyPatch?: Partial<CompanyPolicy>) => Promise<void>;
   getAiHeaders: (includeJsonContentType?: boolean) => Record<string, string>;
   notifyRateLimit: (limited?: boolean, info?: RateLimitInfo) => void;
+  dismissRateLimit: () => void;
   dispatchOutbox: (msg: Omit<OutboxMessage, "id" | "timestamp" | "deliveryStatus">) => Promise<void>;
   recordAudit: (event: Omit<AuditEvent, "id" | "timestamp">) => void;
   approveOnboarding: (params: {
@@ -109,7 +114,8 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
   const [serverProviders, setServerProviders] = useState<string[]>([]);
   const [telegramConfigured, setTelegramConfigured] = useState(false);
   const [webhookConfigured, setWebhookConfigured] = useState(false);
-  const [lastRateLimit, setLastRateLimit] = useState<RateLimitInfo | null>(null);
+  const [lastRateLimit, setLastRateLimit] = useState<RateLimitNoticeState | null>(null);
+  const rateLimitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mutationPendingRef = useRef(0);
   const storageModeRef = useRef<"supabase" | "local">("local");
 
@@ -307,18 +313,48 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
     [settings]
   );
 
-  const notifyRateLimit = useCallback((limited?: boolean, info?: RateLimitInfo) => {
-    if (info) {
-      setLastRateLimit(info);
-    } else if (limited) {
-      setLastRateLimit({
-        allowed: false,
-        remaining2m: 0,
-        remainingDay: 0,
-        resetSeconds: 60,
-        limitReason: "2m_burst",
-      });
+  const dismissRateLimit = useCallback(() => {
+    if (rateLimitTimerRef.current) {
+      clearTimeout(rateLimitTimerRef.current);
+      rateLimitTimerRef.current = null;
     }
+    setLastRateLimit(null);
+  }, []);
+
+  const notifyRateLimit = useCallback((limited?: boolean, info?: RateLimitInfo) => {
+    if (rateLimitTimerRef.current) {
+      clearTimeout(rateLimitTimerRef.current);
+      rateLimitTimerRef.current = null;
+    }
+
+    if (info && info.allowed) {
+      setLastRateLimit(null);
+      return;
+    }
+
+    const effective: RateLimitInfo | null = info
+      ? info
+      : limited
+        ? {
+            allowed: false,
+            remaining2m: 0,
+            remainingDay: 0,
+            resetSeconds: 60,
+            limitReason: "2m_burst",
+          }
+        : null;
+
+    if (!effective || effective.allowed) return;
+
+    const resetMs = Math.min(180_000, Math.max(5_000, effective.resetSeconds * 1000));
+    setLastRateLimit({
+      ...effective,
+      expiresAtMs: Date.now() + effective.resetSeconds * 1000,
+    });
+    rateLimitTimerRef.current = setTimeout(() => {
+      setLastRateLimit(null);
+      rateLimitTimerRef.current = null;
+    }, resetMs);
   }, []);
 
   const prepareOutboxMessage = useCallback(
@@ -802,6 +838,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
       updateSettings,
       getAiHeaders,
       notifyRateLimit,
+      dismissRateLimit,
       dispatchOutbox,
       recordAudit,
       approveOnboarding,
@@ -826,6 +863,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
       updateSettings,
       getAiHeaders,
       notifyRateLimit,
+      dismissRateLimit,
       dispatchOutbox,
       recordAudit,
       approveOnboarding,

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   BookOpen,
   CalendarClock,
   LayoutDashboard,
@@ -32,12 +33,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     lastRateLimit,
     setLocale,
     resetDemo,
+    dismissRateLimit,
   } = useHr();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [resetToast, setResetToast] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const isRateLimited = Boolean(lastRateLimit && !lastRateLimit.allowed);
+
+  useEffect(() => {
+    if (!isRateLimited) return;
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [isRateLimited]);
 
   const navItems = [
     { href: "/", label: dict.nav.commandCenter, icon: LayoutDashboard },
@@ -50,7 +61,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const hasLiveLlm =
     settings.provider !== "deterministic" &&
     (Boolean(settings.apiKey.trim()) || serverProviders.length > 0);
-  const isRateLimited = Boolean(lastRateLimit && !lastRateLimit.allowed);
+  const cooldownRemainingSec = lastRateLimit
+    ? Math.max(1, Math.ceil((lastRateLimit.expiresAtMs - nowMs) / 1000))
+    : 0;
 
   const handleReset = async () => {
     await resetDemo();
@@ -291,13 +304,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6">
-        {isRateLimited && (
-          <div className="no-print mb-4 rounded-xl border border-amber-200 bg-[#FFFBEB] px-4 py-2.5 text-xs font-medium text-[#B45309]">
-            {dict.header.rateLimitNotice}
-          </div>
-        )}
         {children}
       </main>
+
+      {isRateLimited && lastRateLimit && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print fixed bottom-4 right-4 z-[60] flex w-[calc(100vw-2rem)] max-w-sm items-start gap-3 rounded-xl border border-amber-300 bg-white p-4 shadow-lg"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 text-[#B45309] shrink-0" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-xs font-semibold text-[#0F172A]">
+              {lastRateLimit.limitReason === "daily_cap"
+                ? dict.header.rateLimitTitleDaily
+                : dict.header.rateLimitTitle2m}
+            </p>
+            <p className="text-xs text-[#475569]">
+              {dict.header.rateLimitBody}{" "}
+              <span className="font-mono-tabular font-semibold text-[#B45309]">
+                {cooldownRemainingSec}s
+              </span>
+              .
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={dismissRateLimit}
+            aria-label={dict.header.rateLimitDismiss}
+            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <DemoGuideDrawer open={guideOpen} onClose={() => setGuideOpen(false)} />
