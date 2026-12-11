@@ -100,7 +100,10 @@ export function AuditOutboxPanels() {
                       onClick={() => setExpandedId(isExpanded ? null : item.id)}
                       className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:text-blue-700 whitespace-nowrap shrink-0"
                     >
-                      <span>{dict.common.payloadPreview}</span>
+                      <span>
+                        {dict.common.payloadPreview}
+                        <span className="sr-only"> {item.recipient}</span>
+                      </span>
                       {isExpanded ? (
                         <ChevronUp className="h-3.5 w-3.5" />
                       ) : (

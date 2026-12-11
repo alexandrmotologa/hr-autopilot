@@ -262,7 +262,13 @@ export default function CommandCenterPage() {
                           className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 active:scale-[0.98] whitespace-nowrap shrink-0"
                         >
                           <Clock className="h-3 w-3 text-[#2563EB]" />
-                          <span>{dict.dashboard.markComplete}</span>
+                          <span>
+                            {dict.dashboard.markComplete}
+                            <span className="sr-only">
+                              {" "}
+                              {emp.fullName} {state.locale === "ro" ? ms.titleRo : ms.titleEn}
+                            </span>
+                          </span>
                         </button>
                       )}
                     </div>

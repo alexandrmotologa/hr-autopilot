@@ -314,7 +314,7 @@ export default function DirectoryPage() {
       </div>
 
       {/* Desktop Table */}
-      <section className="hidden md:block ui-card rounded-xl overflow-hidden">
+      <section className="hidden lg:block ui-card rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-[#475569]">
@@ -373,8 +373,8 @@ export default function DirectoryPage() {
         </div>
       </section>
 
-      {/* Mobile Cards */}
-      <section className="grid grid-cols-1 gap-3 md:hidden">
+      {/* Mobile & Tablet Cards */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:hidden">
         {filteredEmployees.map((emp) => (
           <div key={emp.id} className="ui-card rounded-xl p-4 space-y-2.5">
             <div className="flex items-start justify-between gap-2">

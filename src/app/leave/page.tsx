@@ -1060,7 +1060,13 @@ export default function LeavePage() {
                             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0"
                           >
                             <Download className="h-3.5 w-3.5" />
-                            <span>{dict.leave.downloadIcsBtn}</span>
+                            <span>
+                              {dict.leave.downloadIcsBtn}
+                              <span className="sr-only">
+                                {" "}
+                                {req.employeeName} {req.startDate}
+                              </span>
+                            </span>
                           </button>
                         )}
                       </div>
