@@ -122,23 +122,27 @@ export function buildProbationMilestones(
   probationDays = 90
 ): { probationEndDate: string; milestones: ProbationMilestone[] } {
   const probationEndDate = addDaysIso(startDate, probationDays);
+  const check1Day = probationDays <= 45 ? Math.max(7, Math.round(probationDays / 2)) : 30;
+  const finalEvalDay = Math.max(check1Day + 5, probationDays - 10);
+  const daysBeforeEnd = Math.max(0, probationDays - finalEvalDay);
+
   return {
     probationEndDate,
     milestones: [
       {
-        id: `${employeeId}-prob-30`,
-        day: 30,
-        dueDate: addDaysIso(startDate, 30),
-        titleEn: "Day 30 setup and tool access verification",
-        titleRo: "Ziua 30: verificare integrare și accese sisteme",
+        id: `${employeeId}-prob-${check1Day}`,
+        day: check1Day,
+        dueDate: addDaysIso(startDate, check1Day),
+        titleEn: `Day ${check1Day}: onboarding & system access check`,
+        titleRo: `Ziua ${check1Day}: verificare integrare și accese sisteme`,
         completed: false,
       },
       {
-        id: `${employeeId}-prob-80`,
-        day: 80,
-        dueDate: addDaysIso(startDate, 80),
-        titleEn: "Day 80 manager probation evaluation",
-        titleRo: "Ziua 80: evaluare manager perioadă de probă",
+        id: `${employeeId}-prob-${finalEvalDay}`,
+        day: finalEvalDay,
+        dueDate: addDaysIso(startDate, finalEvalDay),
+        titleEn: `Day ${finalEvalDay}: final manager review (${daysBeforeEnd}d before end)`,
+        titleRo: `Ziua ${finalEvalDay}: evaluare manager (cu ${daysBeforeEnd} zile înainte de termen)`,
         completed: false,
       },
     ],

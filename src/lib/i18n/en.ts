@@ -431,7 +431,7 @@ export const en: Dictionary = {
         saved: "~65 min / exit",
       },
     },
-    probationTitle: "90-Day Probation Milestones",
+    probationTitle: "Probation Milestones",
     probationEmpty: "No active probation milestones pending.",
     markComplete: "Complete Check-In",
     completedLabel: "Completed",

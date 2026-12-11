@@ -205,7 +205,7 @@ export default function CommandCenterPage() {
       <section className="ui-card rounded-xl p-5">
         <div className="mb-4 flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-[#0F172A]">
-            {dict.dashboard.probationTitle}
+            {dict.dashboard.probationTitle} ({state.policy.probationDays} {dict.directory.daysUnit})
           </h2>
           <span className="font-mono-tabular rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-[#475569]">
             {employeesWithProbation.length}

@@ -44,6 +44,8 @@ describe("workflows, state mutations, ICS export & zero-hallucination QA", () =>
     const updated = applyCompleteProbationMilestone(state, "emp-12", "emp-12-prob-30");
     const victoria = updated.employees.find((e) => e.id === "emp-12")!;
     expect(victoria.probationMilestones[0].completed).toBe(true);
+    expect(victoria.probationMilestones[1].day).toBe(80);
+    expect(victoria.probationMilestones[1].titleRo).toContain("cu 10 zile înainte de termen");
   });
 
   it("checks department salary bands accurately", () => {

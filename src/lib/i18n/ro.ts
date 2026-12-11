@@ -85,7 +85,7 @@ export const ro: Dictionary = {
         saved: "~65 min / plecare",
       },
     },
-    probationTitle: "Etape Perioadă de Probă (90 Zile)",
+    probationTitle: "Etape Perioadă de Probă",
     probationEmpty: "Nu există evaluări în perioada de probă în așteptare.",
     markComplete: "Marchează Finalizat",
     completedLabel: "Finalizat",
