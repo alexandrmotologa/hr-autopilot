@@ -49,7 +49,13 @@ export default function LeavePage() {
 
   const [mode, setMode] = useState<"manager" | "employee">("manager");
   const [selectedEmpId, setSelectedEmpId] = useState("emp-3"); // Vladislav Rusu
-  const [rawInput, setRawInput] = useState(LEAVE_PRESETS[0].rawTextEn);
+  const [rawInputOverride, setRawInputOverride] = useState<string | null>(null);
+  const rawInput =
+    rawInputOverride !== null
+      ? rawInputOverride
+      : state.locale === "ro"
+        ? LEAVE_PRESETS[0].rawTextRo
+        : LEAVE_PRESETS[0].rawTextEn;
   const [checking, setChecking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [decidingId, setDecidingId] = useState<string | null>(null);
@@ -125,7 +131,7 @@ export default function LeavePage() {
       endDate,
     };
     setParsedInput(nextParsed);
-    setRawInput(`${nextParsed.reason} (${startDate} - ${endDate})`);
+    setRawInputOverride(`${nextParsed.reason} (${startDate} - ${endDate})`);
     const evalRes = evaluateLeaveRequest({
       employee: selectedEmployee,
       startDate,
@@ -315,7 +321,7 @@ export default function LeavePage() {
                   onClick={() => {
                     const label = state.locale === "ro" ? preset.labelRo : preset.labelEn;
                     setSelectedEmpId(preset.employeeId);
-                    setRawInput(
+                    setRawInputOverride(
                       state.locale === "ro" ? preset.rawTextRo : preset.rawTextEn
                     );
                     setEvaluation(null);
@@ -349,7 +355,7 @@ export default function LeavePage() {
               id="leave-raw-input"
               rows={3}
               value={rawInput}
-              onChange={(e) => setRawInput(e.target.value)}
+              onChange={(e) => setRawInputOverride(e.target.value)}
               placeholder={dict.leave.inputPlaceholder}
               className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
             />

@@ -306,6 +306,7 @@ export interface CandidatePreset {
   labelEn: string;
   labelRo: string;
   rawText: string;
+  rawTextRo?: string;
 }
 
 export interface LeavePreset {

@@ -27,7 +27,13 @@ import { PrintableDoc } from "@/components/shared/PrintableDoc";
 export default function OnboardingPage() {
   const { state, dict, getAiHeaders, notifyRateLimit, approveOnboarding, pushToast } = useHr();
 
-  const [rawText, setRawText] = useState(CANDIDATE_PRESETS[0].rawText);
+  const [rawTextOverride, setRawTextOverride] = useState<string | null>(null);
+  const rawText =
+    rawTextOverride !== null
+      ? rawTextOverride
+      : state.locale === "ro"
+        ? (CANDIDATE_PRESETS[0].rawTextRo ?? CANDIDATE_PRESETS[0].rawText)
+        : CANDIDATE_PRESETS[0].rawText;
   const [parsing, setParsing] = useState(false);
   const [approving, setApproving] = useState(false);
   const [uploadingFileName, setUploadingFileName] = useState<string | null>(null);
@@ -133,7 +139,7 @@ export default function OnboardingPage() {
       };
       notifyRateLimit(json.rateLimited, json.rateLimitInfo, json.noticeReason);
       if (json.extractedText) {
-        setRawText(json.extractedText);
+        setRawTextOverride(json.extractedText);
       }
       if (!res.ok || !json.data) {
         const msg = json.error ?? "Failed to parse uploaded CV file.";
@@ -280,7 +286,11 @@ export default function OnboardingPage() {
                 type="button"
                 onClick={() => {
                   const label = state.locale === "ro" ? preset.labelRo : preset.labelEn;
-                  setRawText(preset.rawText);
+                  setRawTextOverride(
+                    state.locale === "ro"
+                      ? (preset.rawTextRo ?? preset.rawText)
+                      : preset.rawText
+                  );
                   setApprovedEmployeeId(null);
                   pushToast({
                     tone: "info",
@@ -342,7 +352,7 @@ export default function OnboardingPage() {
             id="candidate-raw-text"
             rows={6}
             value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
+            onChange={(e) => setRawTextOverride(e.target.value)}
             placeholder={dict.onboarding.rawPlaceholder}
             className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white p-3 text-xs leading-relaxed text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
           />

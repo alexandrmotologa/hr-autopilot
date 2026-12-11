@@ -11,6 +11,12 @@ describe("deterministic AI fallback parsers (EN & RO)", () => {
     expect(andrei.startDate).toBe("2026-09-01");
     expect(andrei.email).toBe("andrei.munteanu@nordicsoft.md");
 
+    const andreiRo = parseCandidateFallback(CANDIDATE_PRESETS[0].rawTextRo ?? "");
+    expect(andreiRo.fullName).toBe("Andrei Munteanu");
+    expect(andreiRo.department).toBe("Engineering");
+    expect(andreiRo.monthlySalaryEur).toBe(2800);
+    expect(andreiRo.startDate).toBe("2026-09-01");
+
     const maria = parseCandidateFallback(CANDIDATE_PRESETS[1].rawText);
     expect(maria.fullName).toBe("Maria Cazacu");
     expect(maria.department).toBe("Sales & Growth");

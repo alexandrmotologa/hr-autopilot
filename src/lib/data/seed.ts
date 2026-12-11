@@ -390,6 +390,13 @@ Department: Engineering
 Expected Compensation: 2,800 EUR gross / month (Full-Time CIM)
 Available Start Date: 2026-09-01
 Summary: 4.5 years building SaaS web platforms with Next.js, TypeScript, Node.js, PostgreSQL, and Docker. Previously led payment reconciliation integrations at a fintech team in Chisinau.`,
+    rawTextRo: `Candidat: Andrei Munteanu
+Email: andrei.munteanu.dev@gmail.com
+Funcție propusă: Full-Stack TypeScript Developer
+Departament: Engineering
+Salariu așteptat: 2,800 EUR brut / lună (Full-Time CIM)
+Data disponibilă de început: 2026-09-01
+Rezumat: 4.5 ani experiență în construirea platformelor web SaaS cu Next.js, TypeScript, Node.js, PostgreSQL și Docker. Anterior a condus integrările de reconciliere a plăților într-o echipă fintech din Chișinău.`,
   },
   {
     id: "cand-maria",
@@ -402,6 +409,13 @@ Salary expectation: 1,950 EUR/month (Full-Time CIM)
 Start date: 2026-08-25
 Skills: Paid Acquisition, Google Ads, Meta Ads, HubSpot Attribution, GA4, Conversion Analytics
 Notes: Managed 45k EUR monthly B2B SaaS ad spend with 3.2x pipeline ROI.`,
+    rawTextRo: `Maria Cazacu - Export Profil LinkedIn
+Funcție: Performance Marketing Specialist
+Departament: Sales & Growth
+Salariu așteptat: 1,950 EUR / lună (Full-Time CIM)
+Data de început: 2026-08-25
+Competențe: Paid Acquisition, Google Ads, Meta Ads, HubSpot Attribution, GA4, Conversion Analytics
+Notițe: A administrat bugete lunare de 45.000 EUR pe campanii B2B SaaS cu ROI 3.2x.`,
   },
   {
     id: "cand-bogdan",
@@ -413,6 +427,13 @@ Team: Operations & Finance
 Monthly Salary: 1,250 EUR (Full-Time CIM)
 Earliest Start: 2026-09-08
 Core Skills: Manual QA, API Testing, Postman, Intercom Support, Notion Documentation
+Contact: bogdan.vieru99@mail.md`,
+    rawTextRo: `Notiță Recruiter: Bogdan Vieru
+Funcție: Junior Support & QA Specialist
+Departament: Operations & Finance
+Salariu lunar: 1,250 EUR (Full-Time CIM)
+Data de început: 2026-09-08
+Competențe cheie: Manual QA, API Testing, Postman, Intercom Support, Notion Documentation
 Contact: bogdan.vieru99@mail.md`,
   },
 ];
