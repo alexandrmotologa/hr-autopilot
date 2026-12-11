@@ -239,7 +239,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Desktop Navigation + Maternity Context Bar */}
+        {/* Desktop Navigation */}
         <div className="hidden lg:block border-t border-slate-100 bg-slate-50/75">
           <div className="mx-auto flex h-11 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
             <nav aria-label="Main navigation" className="flex items-center gap-1 shrink-0">
@@ -262,10 +262,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </nav>
-
-            <span className="hidden xl:inline text-xs font-medium text-[#475569] whitespace-nowrap shrink-0">
-              {dict.header.maternityBanner}
-            </span>
           </div>
         </div>
 

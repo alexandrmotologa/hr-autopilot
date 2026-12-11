@@ -35,7 +35,6 @@ export const ro: Dictionary = {
     demoGuide: "Ghid Demo",
     settings: "Setări",
     hrAssistant: "Asistent HR",
-    maternityBanner: "Acoperire maternitate: Natalia Gherasim (HR)",
   },
   badges: {
     autoAi: "AUTOMAT (AI / Reguli)",

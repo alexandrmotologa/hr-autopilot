@@ -30,7 +30,6 @@ export interface Dictionary {
     demoGuide: string;
     settings: string;
     hrAssistant: string;
-    maternityBanner: string;
   };
   badges: {
     autoAi: string;
@@ -370,7 +369,6 @@ export const en: Dictionary = {
     demoGuide: "2-Min Demo Guide",
     settings: "Settings",
     hrAssistant: "HR Q&A",
-    maternityBanner: "Maternity Coverage: Natalia Gherasim (HR)",
   },
   badges: {
     autoAi: "AUTO (AI / Rules)",

@@ -13,9 +13,10 @@ export default function CommandCenterPage() {
   const activeHeadcount = state.employees.filter(
     (e) => e.status === "active" || e.status === "onboarding"
   ).length;
-  const maternityCount = state.employees.filter(
+  const maternityEmployees = state.employees.filter(
     (e) => e.status === "on_maternity_leave"
-  ).length;
+  );
+  const maternityCount = maternityEmployees.length;
   const pendingLeaves = state.leaveRequests.filter((r) => r.status === "pending").length;
   const hoursSaved = (state.metrics.minutesSavedTotal / 60).toFixed(1);
 
@@ -85,9 +86,14 @@ export default function CommandCenterPage() {
               {activeHeadcount}
             </span>
             <span className="font-mono-tabular text-xs text-[#475569]">
-              +{maternityCount} {dict.dashboard.maternityCountNote}
+              {maternityCount > 0 ? `+${maternityCount}` : "0"} {dict.dashboard.maternityCountNote}
             </span>
           </div>
+          {maternityCount > 0 && (
+            <p className="mt-1.5 truncate text-[11px] font-medium text-[#B45309]">
+              {maternityEmployees.map((e) => `${e.fullName} (${e.role})`).join(", ")}
+            </p>
+          )}
         </Link>
 
         <Link
