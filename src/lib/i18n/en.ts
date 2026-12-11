@@ -251,17 +251,6 @@ export interface Dictionary {
   settings: {
     title: string;
     subtitle: string;
-    aiSectionTitle: string;
-    providerLabel: string;
-    providerAuto: string;
-    providerDeterministic: string;
-    providerOpenAi: string;
-    providerAnthropic: string;
-    providerGemini: string;
-    apiKeyLabel: string;
-    apiKeyPlaceholder: string;
-    apiKeyHint: string;
-    modelLabel: string;
     policySectionTitle: string;
     annualDaysLabel: string;
     coverageThresholdLabel: string;
@@ -370,7 +359,7 @@ export const en: Dictionary = {
       "The upstream LLM key hit its external API limit or quota. Continuing automatically on the deterministic engine.",
     providerAuthTitle: "LLM API Key Rejected (401/403)",
     providerAuthBody:
-      "Check the API key in Vercel or Settings. Continuing automatically on the deterministic engine.",
+      "Check the server API key configuration. Continuing automatically on the deterministic engine.",
     providerUnavailableTitle: "AI Provider Temporarily Unavailable",
     providerUnavailableBody:
       "The upstream LLM timed out or returned 5xx. Continuing automatically on the deterministic engine.",
@@ -628,21 +617,9 @@ export const en: Dictionary = {
     startDateLabel: "Start Date",
   },
   settings: {
-    title: "AI Engine & Policy Settings",
+    title: "Company Policy & Webhook Settings",
     subtitle:
-      "Connect an optional OpenAI, Anthropic, or Gemini key in your browser, or run on the built-in deterministic parser.",
-    aiSectionTitle: "LLM Provider (Optional BYOK)",
-    providerLabel: "AI Execution Mode",
-    providerAuto: "Auto (Use server env key or Fallback)",
-    providerDeterministic: "Deterministic Rules + NLP Fallback Only",
-    providerOpenAi: "OpenAI (BYOK)",
-    providerAnthropic: "Anthropic Claude (BYOK)",
-    providerGemini: "Google Gemini (BYOK)",
-    apiKeyLabel: "API Key (stored locally in browser only)",
-    apiKeyPlaceholder: "sk-... / AIza... / sk-ant-...",
-    apiKeyHint:
-      "Sent only via request headers to stateless API routes; never stored on server.",
-    modelLabel: "Model Override (optional)",
+      "Configure leave rules, coverage thresholds, salary bands, and the Outbox webhook. The AI engine runs automatically on the server configuration.",
     policySectionTitle: "Company Leave Policy & Outbox Webhook",
     annualDaysLabel: "Standard Annual Leave (Days)",
     coverageThresholdLabel: "Min Coverage Warning Threshold (%)",

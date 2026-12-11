@@ -24,7 +24,7 @@ export const ro: Dictionary = {
       "Cheia API a furnizorului a atins limita de cereri sau bugetul extern. Continuăm automat pe motorul deterministic.",
     providerAuthTitle: "Cheie AI respinsă (401/403)",
     providerAuthBody:
-      "Verifică cheia API din Vercel sau Setări. Continuăm automat pe motorul deterministic.",
+      "Verifică cheia API din configurația serverului. Continuăm automat pe motorul deterministic.",
     providerUnavailableTitle: "Furnizorul AI este temporar indisponibil",
     providerUnavailableBody:
       "Serviciul AI extern nu a răspuns la timp. Continuăm automat pe motorul deterministic.",
@@ -283,21 +283,9 @@ export const ro: Dictionary = {
     startDateLabel: "Data Începerii",
   },
   settings: {
-    title: "Setări Motor AI & Politici Companie",
+    title: "Setări Politici Companie & Webhook",
     subtitle:
-      "Conectează opțional o cheie OpenAI, Anthropic sau Gemini în browser, sau folosește motorul deterministic integrat.",
-    aiSectionTitle: "Furnizor LLM (Opțional BYOK)",
-    providerLabel: "Mod Execuție AI",
-    providerAuto: "Auto (Cheie server .env sau Fallback)",
-    providerDeterministic: "Doar Reguli Deterministice + NLP Fallback",
-    providerOpenAi: "OpenAI (BYOK)",
-    providerAnthropic: "Anthropic Claude (BYOK)",
-    providerGemini: "Google Gemini (BYOK)",
-    apiKeyLabel: "Cheie API (stocată doar local în browser)",
-    apiKeyPlaceholder: "sk-... / AIza... / sk-ant-...",
-    apiKeyHint:
-      "Trimisă doar prin headere către rutele API fără stare; nu se salvează pe server.",
-    modelLabel: "Model Specific (opțional)",
+      "Configurează regulile de concediu, pragurile de acoperire, grilele salariale și webhook-ul Outbox. Motorul AI rulează automat pe configurația serverului.",
     policySectionTitle: "Politică Concedii & Webhook Outbox",
     annualDaysLabel: "Zile Concediu Anual Standard",
     coverageThresholdLabel: "Prag Alertă Acoperire Minimă (%)",

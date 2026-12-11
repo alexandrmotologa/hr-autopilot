@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useHr } from "@/lib/storage/store";
-import { AiProviderChoice, Department, DepartmentSalaryBandsSchema } from "@/lib/storage/types";
+import { Department, DepartmentSalaryBandsSchema } from "@/lib/storage/types";
 import { z } from "zod";
 
 type SalaryBands = z.infer<typeof DepartmentSalaryBandsSchema>;
@@ -16,9 +16,6 @@ interface SettingsModalProps {
 export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const { dict, settings, state, updateSettings, pushToast } = useHr();
 
-  const [provider, setProvider] = useState<AiProviderChoice>(settings.provider);
-  const [apiKey, setApiKey] = useState(settings.apiKey);
-  const [model, setModel] = useState(settings.model);
   const [webhookUrl, setWebhookUrl] = useState(settings.webhookUrl);
   const [annualDays, setAnnualDays] = useState(state.policy.annualLeaveStandardDays);
   const [coverageThreshold, setCoverageThreshold] = useState(
@@ -66,9 +63,9 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
     };
     await updateSettings(
       {
-        provider,
-        apiKey: apiKey.trim(),
-        model: model.trim(),
+        provider: "auto",
+        apiKey: "",
+        model: "",
         webhookUrl: webhookUrl.trim(),
       },
       {
@@ -116,72 +113,10 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
         <form onSubmit={handleSave} className="mt-5 space-y-5">
           <div className="space-y-3">
             <h3 className="text-sm font-semibold text-[#0F172A]">
-              {dict.settings.aiSectionTitle}
-            </h3>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="ai-provider"
-                className="block text-xs font-medium text-[#0F172A]"
-              >
-                {dict.settings.providerLabel}
-              </label>
-              <select
-                id="ai-provider"
-                value={provider}
-                onChange={(e) => setProvider(e.target.value as AiProviderChoice)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-              >
-                <option value="auto">{dict.settings.providerAuto}</option>
-                <option value="deterministic">{dict.settings.providerDeterministic}</option>
-                <option value="openai">{dict.settings.providerOpenAi}</option>
-                <option value="anthropic">{dict.settings.providerAnthropic}</option>
-                <option value="gemini">{dict.settings.providerGemini}</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="ai-api-key"
-                className="block text-xs font-medium text-[#0F172A]"
-              >
-                {dict.settings.apiKeyLabel}
-              </label>
-              <input
-                id="ai-api-key"
-                type="password"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder={dict.settings.apiKeyPlaceholder}
-                className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-              />
-              <p className="text-xs text-[#475569]">{dict.settings.apiKeyHint}</p>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="ai-model"
-                className="block text-xs font-medium text-[#0F172A]"
-              >
-                {dict.settings.modelLabel}
-              </label>
-              <input
-                id="ai-model"
-                type="text"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                placeholder="gpt-4o-mini / claude-3-5-haiku-latest / gemini-flash-lite-latest"
-                className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-3 border-t border-slate-200 pt-4">
-            <h3 className="text-sm font-semibold text-[#0F172A]">
               {dict.settings.policySectionTitle}
             </h3>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="flex flex-col gap-3">
               <div className="space-y-1.5">
                 <label
                   htmlFor="policy-annual-days"
@@ -196,7 +131,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   max={40}
                   value={annualDays}
                   onChange={(e) => setAnnualDays(Number(e.target.value))}
-                  className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A]"
+                  className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
               </div>
 
@@ -214,7 +149,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   max={100}
                   value={coverageThreshold}
                   onChange={(e) => setCoverageThreshold(Number(e.target.value))}
-                  className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A]"
+                  className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
               </div>
 
@@ -232,7 +167,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   max={180}
                   value={probationDays}
                   onChange={(e) => setProbationDays(Number(e.target.value))}
-                  className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A]"
+                  className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
               </div>
             </div>

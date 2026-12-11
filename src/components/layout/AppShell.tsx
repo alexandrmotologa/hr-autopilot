@@ -434,7 +434,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      {settingsOpen && <SettingsModal open onClose={() => setSettingsOpen(false)} />}
       <DemoGuideDrawer open={guideOpen} onClose={() => setGuideOpen(false)} />
       <HrAssistantDrawer open={assistantOpen} onClose={() => setAssistantOpen(false)} />
     </div>
