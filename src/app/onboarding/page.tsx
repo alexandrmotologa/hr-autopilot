@@ -122,6 +122,8 @@ export default function OnboardingPage() {
     if (!file) return;
     setParsing(true);
     setUploadingFileName(file.name);
+    setRawTextOverride("");
+    setCandidate(null);
     setErrorMsg(null);
     setApprovedEmployeeId(null);
 
@@ -278,6 +280,7 @@ export default function OnboardingPage() {
                 type="button"
                 onClick={() => {
                   const label = state.locale === "ro" ? preset.labelRo : preset.labelEn;
+                  setUploadingFileName(null);
                   setRawTextOverride(
                     state.locale === "ro"
                       ? (preset.rawTextRo ?? preset.rawText)
@@ -343,10 +346,15 @@ export default function OnboardingPage() {
           <textarea
             id="candidate-raw-text"
             rows={6}
-            value={rawText}
+            disabled={parsing}
+            value={parsing && uploadingFileName ? "" : rawText}
             onChange={(e) => setRawTextOverride(e.target.value)}
-            placeholder={dict.onboarding.rawPlaceholder}
-            className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white p-3 text-xs leading-relaxed text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            placeholder={
+              parsing && uploadingFileName
+                ? `${dict.onboarding.uploadingBtn} (${uploadingFileName})`
+                : dict.onboarding.rawPlaceholder
+            }
+            className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white p-3 text-xs leading-relaxed text-[#0F172A] disabled:bg-slate-50 disabled:text-slate-400 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
           />
         </div>
 
