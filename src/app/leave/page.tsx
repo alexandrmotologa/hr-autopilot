@@ -555,7 +555,7 @@ export default function LeavePage() {
                     </div>
                     <div className="col-span-10 space-y-1.5">
                       {items.length === 0 ? (
-                        <div className="flex h-7 items-center rounded border border-dashed border-slate-200 bg-slate-50/50 px-3 text-xs text-slate-400">
+                        <div className="flex h-7 items-center rounded border border-dashed border-slate-200 bg-slate-50/50 px-3 text-xs text-slate-600">
                           {dict.leave.noOverlap}
                         </div>
                       ) : (

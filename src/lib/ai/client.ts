@@ -136,7 +136,10 @@ async function callGeminiOnce(
     }),
     signal,
   });
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => "");
+    throw new Error(`Gemini HTTP ${res.status} ${errBody.slice(0, 160)}`);
+  }
   const json = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
   };
@@ -238,7 +241,7 @@ export function classifyProviderError(err: unknown): AiNoticeReason {
   if (/\b(429|402|quota|rate.?limit|resource.?exhausted)\b/i.test(msg)) {
     return "provider_quota";
   }
-  if (/\b(401|403|unauthorized|forbidden|invalid.?api.?key)\b/i.test(msg)) {
+  if (/\b(401|403|unauthorized|forbidden|invalid.?api.?key|api_key_invalid|api key not valid)\b/i.test(msg)) {
     return "provider_auth";
   }
   return "provider_unavailable";
