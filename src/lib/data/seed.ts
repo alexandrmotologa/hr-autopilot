@@ -146,7 +146,7 @@ export const SEED_EMPLOYEES: Employee[] = (
     contractType: "Full-Time CIM",
     annualLeaveTotal: 21,
     annualLeaveRemaining: 12,
-    annualLeaveUsedYtd: 4,
+    annualLeaveUsedYtd: 9,
     managerName: "Igor Sava",
     tools: ["Google Workspace", "Slack", "HubSpot CRM", "DocuSign"],
     hardware: [

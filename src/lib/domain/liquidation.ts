@@ -43,18 +43,16 @@ export function calculateLiquidation(
     accruedDaysYtd = round2((employee.annualLeaveTotal * activeCalendarDays) / daysInYear);
   }
 
-  // Derive YTD used days from remaining balance when explicit counter is lower
-  const inferredUsed = Math.max(
-    employee.annualLeaveUsedYtd,
-    Math.max(0, employee.annualLeaveTotal - employee.annualLeaveRemaining)
+  // Derive YTD used days consistently from employee's used counter or remaining balance
+  const usedDaysYtd = Math.min(
+    Math.max(
+      employee.annualLeaveUsedYtd,
+      Math.max(0, employee.annualLeaveTotal - employee.annualLeaveRemaining)
+    ),
+    employee.annualLeaveTotal
   );
-  const usedDaysYtd = Math.min(inferredUsed, employee.annualLeaveTotal);
 
-  // Use remaining balance capped or accrued-based unused days; ensure consistent pro-rata math
-  const proRataUnused = Math.max(0, round2(accruedDaysYtd - usedDaysYtd));
-  const unusedLeaveDays = round2(
-    Math.max(proRataUnused, Math.min(employee.annualLeaveRemaining, accruedDaysYtd))
-  );
+  const unusedLeaveDays = Math.max(0, round2(accruedDaysYtd - usedDaysYtd));
 
   const dailyRateEur = round2(employee.monthlySalaryEur / policy.dailyDivisor);
   const unusedLeavePayoutEur = round2(unusedLeaveDays * dailyRateEur);

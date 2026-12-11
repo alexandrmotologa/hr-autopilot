@@ -30,7 +30,23 @@ export default function OnboardingPage() {
   const [candidate, setCandidate] = useState<ParsedCandidate | null>(null);
   const [activeTab, setActiveTab] = useState<"offer" | "tasks">("offer");
   const [taskChecked, setTaskChecked] = useState<Record<string, boolean>>({});
-  const [approverName, setApproverName] = useState("Alina Lungu (Tech Lead)");
+
+  const approverOptions = useMemo(() => {
+    const leads = state.employees.filter(
+      (e) =>
+        e.status === "active" &&
+        /lead|head|controller|manager/i.test(e.role)
+    );
+    const pool = leads.length > 0 ? leads : state.employees.filter((e) => e.status === "active");
+    return pool.map((e) => `${e.fullName} (${e.role})`);
+  }, [state.employees]);
+
+  const [selectedApprover, setSelectedApprover] = useState("");
+  const approverName =
+    selectedApprover && approverOptions.includes(selectedApprover)
+      ? selectedApprover
+      : (approverOptions[0] ?? "Operations Lead");
+
   const [approvedEmployeeId, setApprovedEmployeeId] = useState<string | null>(null);
 
   const handleAnalyze = async () => {
@@ -413,14 +429,14 @@ export default function OnboardingPage() {
                 <select
                   id="approver-select"
                   value={approverName}
-                  onChange={(e) => setApproverName(e.target.value)}
+                  onChange={(e) => setSelectedApprover(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-[#0F172A]"
                 >
-                  <option value="Alina Lungu (Tech Lead)">Alina Lungu (Tech Lead)</option>
-                  <option value="Igor Sava (Head of Sales)">Igor Sava (Head of Sales)</option>
-                  <option value="Sergiu Lungu (Finance Controller)">
-                    Sergiu Lungu (Finance Controller)
-                  </option>
+                  {approverOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
                 </select>
               </div>
 

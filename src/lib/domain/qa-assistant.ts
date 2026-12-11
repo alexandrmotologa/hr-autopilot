@@ -1,4 +1,5 @@
 import { HrAppState, Locale } from "../storage/types";
+import { parseLeaveFallback } from "../ai/fallback";
 import { evaluateLeaveRequest } from "./leave-engine";
 import { calculateLiquidation } from "./liquidation";
 
@@ -72,21 +73,26 @@ export function answerHrQuestion(
     };
   }
 
-  // 2. Overlap / Aug 10-14 check
+  // 2. Dynamic leave / overlap check for any requested dates
+  const hasDateHint =
+    /\b(jan|feb|mar|apr|may|mai|jun|iun|jul|iul|aug|sep|sept|oct|nov|dec|\d{4}-\d{2}-\d{2}|\d{1,2}\s*-\s*\d{1,2})\b/i.test(
+      qNorm
+    );
   if (
-    qNorm.includes("aug 10") ||
-    qNorm.includes("10-14") ||
-    qNorm.includes("10 aug") ||
+    hasDateHint ||
     qNorm.includes("overlap") ||
     qNorm.includes("suprapun")
   ) {
     const target =
       employee ?? state.employees.find((e) => e.id === "emp-3") ?? state.employees[0];
+    const parsedWindow = hasDateHint
+      ? parseLeaveFallback(question)
+      : { startDate: "2026-08-10", endDate: "2026-08-14", leaveType: "annual" as const };
     const evalRes = evaluateLeaveRequest({
       employee: target,
-      startDate: "2026-08-10",
-      endDate: "2026-08-14",
-      leaveType: "annual",
+      startDate: parsedWindow.startDate,
+      endDate: parsedWindow.endDate,
+      leaveType: parsedWindow.leaveType,
       employees: state.employees,
       leaveRequests: state.leaveRequests,
       policy: state.policy,
@@ -107,10 +113,11 @@ export function answerHrQuestion(
     return {
       answer:
         locale === "ro"
-          ? `Pentru ${target.fullName} (${target.department}) în 2026-08-10 .. 2026-08-14: ${evalRes.businessDays} zile lucrătoare, suprapuneri cu ${overlaps}, acoperire echipă ${evalRes.coveragePercent}% (prag ${evalRes.thresholdPercent}%). Verdict: ${evalRes.verdict}.${altNote}`
-          : `For ${target.fullName} (${target.department}) on 2026-08-10 to 2026-08-14: ${evalRes.businessDays} working days, overlaps with ${overlaps}, team coverage drops to ${evalRes.coveragePercent}% (threshold ${evalRes.thresholdPercent}%). Verdict: ${evalRes.verdict}.${altNote}`,
+          ? `Pentru ${target.fullName} (${target.department}) în ${parsedWindow.startDate} .. ${parsedWindow.endDate}: ${evalRes.businessDays} zile lucrătoare, suprapuneri cu ${overlaps}, acoperire echipă ${evalRes.coveragePercent}% (prag ${evalRes.thresholdPercent}%). Verdict: ${evalRes.verdict}.${altNote}`
+          : `For ${target.fullName} (${target.department}) on ${parsedWindow.startDate} to ${parsedWindow.endDate}: ${evalRes.businessDays} working days, overlaps with ${overlaps}, team coverage drops to ${evalRes.coveragePercent}% (threshold ${evalRes.thresholdPercent}%). Verdict: ${evalRes.verdict}.${altNote}`,
       factsUsed: [
         `employee=${target.fullName}`,
+        `window=${parsedWindow.startDate}..${parsedWindow.endDate}`,
         `coverage=${evalRes.coveragePercent}%`,
         `verdict=${evalRes.verdict}`,
       ],

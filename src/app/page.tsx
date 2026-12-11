@@ -121,7 +121,7 @@ export default function CommandCenterPage() {
           </h2>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-[#475569]">
               <tr>
@@ -162,6 +162,34 @@ export default function CommandCenterPage() {
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile stacked cards for Matrix */}
+        <div className="divide-y divide-slate-200 md:hidden">
+          {matrixRows.map((row) => (
+            <div key={row.href} className="p-4 space-y-3 bg-white">
+              <div className="flex items-center justify-between gap-2">
+                <Link
+                  href={row.href}
+                  className="btn-nowrap inline-flex items-center gap-1 text-sm font-semibold text-[#2563EB]"
+                >
+                  <span>{row.process}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+                <span className="font-mono-tabular text-xs font-semibold text-[#047857] whitespace-nowrap shrink-0">
+                  {row.saved}
+                </span>
+              </div>
+              <div className="space-y-1">
+                <HitlBadge variant="auto" />
+                <p className="text-xs leading-relaxed text-[#475569]">{row.automated}</p>
+              </div>
+              <div className="space-y-1">
+                <HitlBadge variant="human_gate" />
+                <p className="text-xs leading-relaxed text-[#475569]">{row.human}</p>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 

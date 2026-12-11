@@ -34,6 +34,18 @@ export default function OffboardingPage() {
   const [humanChecked, setHumanChecked] = useState<Record<string, boolean>>({});
   const [finalizedEmpName, setFinalizedEmpName] = useState<string | null>(null);
 
+  const approverName = useMemo(() => {
+    const financeOrLead = state.employees.find(
+      (e) =>
+        e.status === "active" &&
+        e.id !== selectedEmpId &&
+        /finance|controller|head|lead/i.test(e.role)
+    );
+    return financeOrLead
+      ? `${financeOrLead.fullName} (${financeOrLead.role})`
+      : "Operations Lead";
+  }, [state.employees, selectedEmpId]);
+
   const effectiveEmpId = eligibleEmployees.some((e) => e.id === selectedEmpId)
     ? selectedEmpId
     : (eligibleEmployees[0]?.id ?? "");
@@ -111,7 +123,7 @@ export default function OffboardingPage() {
       reason,
       lastWorkingDay,
       liquidation,
-      finalizedBy: "Sergiu Lungu (Finance & Ops)",
+      finalizedBy: approverName,
     });
     setFinalizedEmpName(finalizedName);
     setHumanChecked({});

@@ -200,13 +200,14 @@ export function buildOffboardingTasks(employee: Employee): OffboardingTask[] {
 export function buildOfferLetterText(
   candidate: ParsedCandidate,
   policy: CompanyPolicy,
-  locale: Locale
+  locale: Locale,
+  issueDate = new Date().toISOString().slice(0, 10)
 ): string {
   const probationEnd = addDaysIso(candidate.startDate, policy.probationDays);
   if (locale === "ro") {
     return [
       `${policy.companyName.toUpperCase()} | OFERTĂ DE ANGAJARE`,
-      `Data emiterii: 2026-08-03`,
+      `Data emiterii: ${issueDate}`,
       ``,
       `Către: ${candidate.fullName} (${candidate.email})`,
       `Funcția propusă: ${candidate.role}`,
@@ -231,7 +232,7 @@ export function buildOfferLetterText(
 
   return [
     `${policy.companyName.toUpperCase()} | EMPLOYMENT OFFER LETTER`,
-    `Issue Date: 2026-08-03`,
+    `Issue Date: ${issueDate}`,
     ``,
     `To: ${candidate.fullName} (${candidate.email})`,
     `Position: ${candidate.role}`,

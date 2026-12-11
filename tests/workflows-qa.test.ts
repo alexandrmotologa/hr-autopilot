@@ -51,6 +51,14 @@ describe("workflows, state mutations, ICS export & zero-hallucination QA", () =>
     const resEn = answerHrQuestion("How many days does Vladislav have left?", state, "en");
     expect(resEn.answer).toContain("18");
 
+    const resDynamicWindow = answerHrQuestion(
+      "Can Vladislav take leave Sept 21 - Sept 23?",
+      state,
+      "en"
+    );
+    expect(resDynamicWindow.answer).toContain("2026-09-21");
+    expect(resDynamicWindow.answer).toContain("AUTO_ELIGIBLE");
+
     const resRo = answerHrQuestion("Cine este în concediu de maternitate?", state, "ro");
     expect(resRo.answer).toContain("Natalia Gherasim");
   });

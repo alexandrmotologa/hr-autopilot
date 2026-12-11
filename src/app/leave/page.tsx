@@ -187,12 +187,12 @@ export default function LeavePage() {
         <div
           role="group"
           aria-label="Console mode"
-          className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-1 self-start shrink-0"
+          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 self-start max-w-full"
         >
           <button
             type="button"
             onClick={() => setMode("manager")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
               mode === "manager"
                 ? "bg-[#2563EB] text-white"
                 : "text-[#475569] hover:text-[#0F172A]"
@@ -204,7 +204,7 @@ export default function LeavePage() {
           <button
             type="button"
             onClick={() => setMode("employee")}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
               mode === "employee"
                 ? "bg-[#2563EB] text-white"
                 : "text-[#475569] hover:text-[#0F172A]"
@@ -477,7 +477,50 @@ export default function LeavePage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile compact timeline cards */}
+        <div className="space-y-3 md:hidden">
+          {(["Engineering", "Sales & Growth", "Operations & Finance"] as Department[]).map(
+            (dept) => {
+              const items = timelineLeavesByDept[dept];
+              return (
+                <div
+                  key={dept}
+                  className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-2"
+                >
+                  <p className="text-xs font-semibold text-[#0F172A]">{dept}</p>
+                  {items.length === 0 ? (
+                    <p className="text-xs text-[#475569]">{dict.leave.noOverlap}</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {items.map((req) => (
+                        <div
+                          key={req.id}
+                          className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <span className="font-medium text-[#0F172A] truncate">
+                            {req.employeeName}
+                          </span>
+                          <span
+                            className={`font-mono-tabular rounded px-1.5 py-0.5 text-[11px] font-medium text-white whitespace-nowrap shrink-0 ${
+                              req.status === "approved"
+                                ? "bg-[#059669]"
+                                : "bg-[#D97706]"
+                            }`}
+                          >
+                            {req.startDate.slice(5)}..{req.endDate.slice(5)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+          )}
+        </div>
+
+        {/* Desktop 61-day horizontal timeline */}
+        <div className="hidden md:block overflow-x-auto">
           <div className="min-w-[680px] space-y-3">
             <div className="grid grid-cols-12 text-xs font-medium text-[#475569] border-b border-slate-200 pb-1.5">
               <div className="col-span-3">{dict.onboarding.department}</div>

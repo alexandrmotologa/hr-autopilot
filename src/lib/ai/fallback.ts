@@ -275,6 +275,8 @@ export function parseLeaveFallback(rawText: string): ParsedLeaveInput {
 
   let startDate = "2026-08-10";
   let endDate = "2026-08-14";
+  const yearMatch = text.match(/\b(202\d)\b/);
+  const explicitYear = yearMatch ? Number(yearMatch[1]) : 2026;
 
   // Pattern 1: ISO range `2026-08-10 ... 2026-08-14`
   const isoMatches = text.match(/\d{4}-\d{2}-\d{2}/g);
@@ -302,30 +304,30 @@ export function parseLeaveFallback(rawText: string): ParsedLeaveInput {
       const d1 = Number(enTwoMonth[2]);
       const m2 = MONTH_MAP[enTwoMonth[3].toLowerCase()];
       const d2 = Number(enTwoMonth[4]);
-      startDate = `2026-${pad2(m1)}-${pad2(d1)}`;
-      endDate = `2026-${pad2(m2)}-${pad2(d2)}`;
+      startDate = `${explicitYear}-${pad2(m1)}-${pad2(d1)}`;
+      endDate = `${explicitYear}-${pad2(m2)}-${pad2(d2)}`;
     } else if (enSameMonth && MONTH_MAP[enSameMonth[1].toLowerCase()]) {
       const m = MONTH_MAP[enSameMonth[1].toLowerCase()];
       const d1 = Number(enSameMonth[2]);
       const d2 = Number(enSameMonth[3]);
-      startDate = `2026-${pad2(m)}-${pad2(d1)}`;
-      endDate = `2026-${pad2(m)}-${pad2(d2)}`;
+      startDate = `${explicitYear}-${pad2(m)}-${pad2(d1)}`;
+      endDate = `${explicitYear}-${pad2(m)}-${pad2(d2)}`;
     } else if (roTwoMonth && MONTH_MAP[roTwoMonth[2]] && MONTH_MAP[roTwoMonth[4]]) {
       const d1 = Number(roTwoMonth[1]);
       const m1 = MONTH_MAP[roTwoMonth[2]];
       const d2 = Number(roTwoMonth[3]);
       const m2 = MONTH_MAP[roTwoMonth[4]];
-      startDate = `2026-${pad2(m1)}-${pad2(d1)}`;
-      endDate = `2026-${pad2(m2)}-${pad2(d2)}`;
+      startDate = `${explicitYear}-${pad2(m1)}-${pad2(d1)}`;
+      endDate = `${explicitYear}-${pad2(m2)}-${pad2(d2)}`;
     } else if (roSameMonth && MONTH_MAP[roSameMonth[3]]) {
       const d1 = Number(roSameMonth[1]);
       const d2 = Number(roSameMonth[2]);
       const m = MONTH_MAP[roSameMonth[3]];
-      startDate = `2026-${pad2(m)}-${pad2(d1)}`;
-      endDate = `2026-${pad2(m)}-${pad2(d2)}`;
+      startDate = `${explicitYear}-${pad2(m)}-${pad2(d1)}`;
+      endDate = `${explicitYear}-${pad2(m)}-${pad2(d2)}`;
     } else {
       // Single date + optional N days
-      const single = parseDateToken(normalized);
+      const single = parseDateToken(normalized, explicitYear);
       if (single) {
         startDate = single;
         const durMatch = normalized.match(/(\d{1,2})\s*(days|day|zile|zi)/);
