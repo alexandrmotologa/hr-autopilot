@@ -1,0 +1,557 @@
+export interface Dictionary {
+  appName: string;
+  companyBadge: string;
+  nav: {
+    commandCenter: string;
+    onboarding: string;
+    leave: string;
+    offboarding: string;
+    directory: string;
+  };
+  header: {
+    aiFallback: string;
+    aiLive: string;
+    resetDemo: string;
+    resetDone: string;
+    demoGuide: string;
+    settings: string;
+    hrAssistant: string;
+    maternityBanner: string;
+  };
+  badges: {
+    autoAi: string;
+    humanGate: string;
+    humanApproved: string;
+    humanRejected: string;
+    systemRule: string;
+  };
+  dashboard: {
+    title: string;
+    subtitle: string;
+    activeEmployees: string;
+    maternityCountNote: string;
+    pendingApprovals: string;
+    pendingApprovalsAction: string;
+    automatedTasks: string;
+    hoursSavedLabel: string;
+    teamCoverageToday: string;
+    coverageHealthy: string;
+    matrixTitle: string;
+    colProcess: string;
+    colAutomated: string;
+    colHuman: string;
+    colTimeSaved: string;
+    matrixRows: {
+      onboarding: { process: string; automated: string; human: string; saved: string };
+      leave: { process: string; automated: string; human: string; saved: string };
+      offboarding: { process: string; automated: string; human: string; saved: string };
+    };
+    probationTitle: string;
+    probationEmpty: string;
+    markComplete: string;
+    completedLabel: string;
+    dueLabel: string;
+    endsLabel: string;
+    outboxTitle: string;
+    auditTitle: string;
+    noOutbox: string;
+    noAudit: string;
+    minutesSavedShort: string;
+  };
+  onboarding: {
+    title: string;
+    subtitle: string;
+    stepIntakeTitle: string;
+    presetsLabel: string;
+    rawLabel: string;
+    rawPlaceholder: string;
+    analyzeBtn: string;
+    analyzingBtn: string;
+    stepReviewTitle: string;
+    fullName: string;
+    email: string;
+    role: string;
+    department: string;
+    salaryEur: string;
+    startDate: string;
+    contractType: string;
+    skills: string;
+    budgetWithin: string;
+    budgetAbove: string;
+    budgetBelow: string;
+    tabOffer: string;
+    tabTasks: string;
+    printOffer: string;
+    downloadTxt: string;
+    downloadMd: string;
+    taskOwnerAuto: string;
+    taskOwnerHuman: string;
+    humanGateTitle: string;
+    humanGateDesc: string;
+    approveBtn: string;
+    approvedBanner: string;
+    viewInDirectory: string;
+    engineTag: string;
+  };
+  leave: {
+    title: string;
+    subtitle: string;
+    modeManager: string;
+    modeEmployee: string;
+    employeeSelect: string;
+    presetsLabel: string;
+    inputLabel: string;
+    inputPlaceholder: string;
+    checkBtn: string;
+    checkingBtn: string;
+    submitRequestBtn: string;
+    evaluationTitle: string;
+    parsedDates: string;
+    workingDays: string;
+    excludedHolidays: string;
+    balanceCheck: string;
+    daysAvailable: string;
+    daysRemainingAfter: string;
+    insufficientBalance: string;
+    teamOverlap: string;
+    noOverlap: string;
+    overlapWith: string;
+    coverageLabel: string;
+    thresholdLabel: string;
+    suggestedWindows: string;
+    applyDates: string;
+    verdictAuto: string;
+    verdictReview: string;
+    verdictInsufficient: string;
+    queueTitle: string;
+    filterAll: string;
+    filterPending: string;
+    approveBtn: string;
+    rejectBtn: string;
+    rejectWithSuggestionBtn: string;
+    downloadIcsBtn: string;
+    calendarTitle: string;
+    calendarMonthAug: string;
+    calendarMonthSep: string;
+    statusPending: string;
+    statusApproved: string;
+    statusRejected: string;
+    submittedViaLabel: string;
+    selfServiceFeedback: string;
+    noRequests: string;
+  };
+  offboarding: {
+    title: string;
+    subtitle: string;
+    selectEmployee: string;
+    reasonLabel: string;
+    reasonResignation: string;
+    reasonMutual: string;
+    reasonContractEnd: string;
+    lastDayLabel: string;
+    notesLabel: string;
+    notesPlaceholder: string;
+    generateDraftBtn: string;
+    generatingBtn: string;
+    liquidationTitle: string;
+    monthlySalary: string;
+    dailyRate: string;
+    accruedYtd: string;
+    usedYtd: string;
+    unusedDays: string;
+    unusedLeavePayout: string;
+    finalMonthSalary: string;
+    totalSettlement: string;
+    revocationTitle: string;
+    phaseAuto: string;
+    phaseHuman: string;
+    noticeTitle: string;
+    printNotice: string;
+    downloadTxt: string;
+    downloadMd: string;
+    humanGateTitle: string;
+    humanGateWarning: string;
+    finalizeBtn: string;
+    finalizedBanner: string;
+    noActiveEmployees: string;
+  };
+  directory: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    allDepartments: string;
+    colEmployee: string;
+    colRoleDept: string;
+    colStatus: string;
+    colLeave: string;
+    colSalary: string;
+    colAssets: string;
+    statusActive: string;
+    statusOnboarding: string;
+    statusMaternity: string;
+    statusOffboarded: string;
+    policyTitle: string;
+    policyAnnualLeave: string;
+    policyCoverageThreshold: string;
+    policyDailyDivisor: string;
+    policyProbation: string;
+    salaryBandsTitle: string;
+    daysUnit: string;
+  };
+  settings: {
+    title: string;
+    subtitle: string;
+    aiSectionTitle: string;
+    providerLabel: string;
+    providerAuto: string;
+    providerDeterministic: string;
+    providerOpenAi: string;
+    providerAnthropic: string;
+    providerGemini: string;
+    apiKeyLabel: string;
+    apiKeyPlaceholder: string;
+    apiKeyHint: string;
+    modelLabel: string;
+    policySectionTitle: string;
+    annualDaysLabel: string;
+    coverageThresholdLabel: string;
+    webhookLabel: string;
+    webhookPlaceholder: string;
+    webhookHint: string;
+    saveBtn: string;
+    closeBtn: string;
+  };
+  guide: {
+    title: string;
+    subtitle: string;
+    step1Title: string;
+    step1Desc: string;
+    step2Title: string;
+    step2Desc: string;
+    step3Title: string;
+    step3Desc: string;
+    step4Title: string;
+    step4Desc: string;
+    openRoute: string;
+  };
+  assistant: {
+    title: string;
+    subtitle: string;
+    placeholder: string;
+    sendBtn: string;
+    quickPromptsLabel: string;
+    quickPrompts: string[];
+    factsLabel: string;
+  };
+  common: {
+    close: string;
+    days: string;
+    eurPerMonth: string;
+    status: string;
+    channel: string;
+    recipient: string;
+    payloadPreview: string;
+    delivered: string;
+    loggedLocal: string;
+    failed: string;
+  };
+}
+
+export const en: Dictionary = {
+  appName: "HR Autopilot",
+  companyBadge: "NordicSoft Operations",
+  nav: {
+    commandCenter: "Command Center",
+    onboarding: "Onboarding",
+    leave: "Leave & Calendar",
+    offboarding: "Offboarding",
+    directory: "Directory & Policy",
+  },
+  header: {
+    aiFallback: "Rules + NLP Fallback",
+    aiLive: "Live LLM Connected",
+    resetDemo: "Reset Demo Data",
+    resetDone: "Demo data restored",
+    demoGuide: "2-Min Demo Guide",
+    settings: "Settings",
+    hrAssistant: "HR Q&A",
+    maternityBanner: "Maternity Coverage: Natalia Gherasim (HR)",
+  },
+  badges: {
+    autoAi: "AUTO (AI / Rules)",
+    humanGate: "HUMAN APPROVAL",
+    humanApproved: "HUMAN APPROVED",
+    humanRejected: "HUMAN REJECTED",
+    systemRule: "SYSTEM RULE",
+  },
+  dashboard: {
+    title: "Operations Command Center",
+    subtitle:
+      "Automated HR workflows running with strict human approval gates for compensation, leave conflicts, and final exits.",
+    activeEmployees: "Active Headcount",
+    maternityCountNote: "on maternity leave",
+    pendingApprovals: "Pending Approvals",
+    pendingApprovalsAction: "Review leave queue",
+    automatedTasks: "Automated Actions",
+    hoursSavedLabel: "HR hours saved",
+    teamCoverageToday: "Aug Peak Coverage",
+    coverageHealthy: "Engineering overlap window flagged",
+    matrixTitle: "Autopilot vs. Human Responsibility Matrix",
+    colProcess: "HR Process",
+    colAutomated: "Executed Automatically (AI & Rules)",
+    colHuman: "Human Approval Gate",
+    colTimeSaved: "Avg Saved",
+    matrixRows: {
+      onboarding: {
+        process: "Hiring & Onboarding",
+        automated:
+          "Extracts CV fields, checks department salary band, drafts offer letter, and queues IT & Slack provisioning.",
+        human: "Confirms final salary and start date, then clicks Approve Offer.",
+        saved: "~90 min / hire",
+      },
+      leave: {
+        process: "Leave & Coverage",
+        automated:
+          "Parses natural-language dates (EN/RO), excludes weekends & MD holidays, checks balance and team overlap.",
+        human: "Reviews team coverage warning and approves or suggests alternative dates.",
+        saved: "~20 min / req",
+      },
+      offboarding: {
+        process: "Offboarding & Exit",
+        automated:
+          "Computes pro-rata unused leave payout (salary / 21.75), schedules 18:00 SSO revocation, drafts exit notice.",
+        human: "Verifies physical hardware return and signs off final liquidation.",
+        saved: "~65 min / exit",
+      },
+    },
+    probationTitle: "90-Day Probation Milestones",
+    probationEmpty: "No active probation milestones pending.",
+    markComplete: "Complete Check-In",
+    completedLabel: "Completed",
+    dueLabel: "Due",
+    endsLabel: "Ends",
+    outboxTitle: "Integration Outbox (Slack, Email & Webhooks)",
+    auditTitle: "Human & Autopilot Audit Trail",
+    noOutbox: "No outbound events logged yet.",
+    noAudit: "No audit events recorded yet.",
+    minutesSavedShort: "min saved",
+  },
+  onboarding: {
+    title: "Hiring & Onboarding Autopilot",
+    subtitle:
+      "Paste candidate notes or load a preset to extract profile data, validate budget bands, draft an offer, and queue IT setup.",
+    stepIntakeTitle: "Candidate Intake",
+    presetsLabel: "Load Sample CV",
+    rawLabel: "Raw CV, LinkedIn Export, or Recruiter Notes",
+    rawPlaceholder: "Paste candidate details (name, role, salary in EUR, start date, skills)...",
+    analyzeBtn: "Analyze & Draft Onboarding",
+    analyzingBtn: "Analyzing...",
+    stepReviewTitle: "Structured Review & Generated Pack",
+    fullName: "Full Name",
+    email: "Corporate Email",
+    role: "Target Role",
+    department: "Department",
+    salaryEur: "Monthly Gross Salary (EUR)",
+    startDate: "Start Date",
+    contractType: "Contract Type",
+    skills: "Validated Skills",
+    budgetWithin: "Within department budget band",
+    budgetAbove: "Above department budget band (requires VP sign-off)",
+    budgetBelow: "Below department minimum band",
+    tabOffer: "Offer Letter Preview",
+    tabTasks: "IT & HR Provisioning Tasks",
+    printOffer: "Print A4 Offer",
+    downloadTxt: "Download .TXT",
+    downloadMd: "Download .MD",
+    taskOwnerAuto: "System Auto-Queued",
+    taskOwnerHuman: "IT / Manager Confirm",
+    humanGateTitle: "Manager Approval Gate",
+    humanGateDesc:
+      "Confirm compensation and start date above, then approve to create the live employee record and dispatch Slack & Email notifications.",
+    approveBtn: "Approve & Launch Onboarding",
+    approvedBanner: "Employee created and onboarding notifications dispatched.",
+    viewInDirectory: "View in Directory",
+    engineTag: "Parser",
+  },
+  leave: {
+    title: "Leave Requests & Team Overlap Engine",
+    subtitle:
+      "Parse natural-language requests in English or Romanian, calculate working days excluding Moldova holidays, and detect department coverage drops.",
+    modeManager: "Manager Console",
+    modeEmployee: "Employee Self-Service",
+    employeeSelect: "Employee",
+    presetsLabel: "Quick Demo Scenarios",
+    inputLabel: "Natural-Language Request or Slash Command",
+    inputPlaceholder:
+      "e.g. Need annual leave Aug 10 - Aug 14 for family trip, or /leave Sept 21 - Sept 23",
+    checkBtn: "Check Eligibility & Overlaps",
+    checkingBtn: "Evaluating...",
+    submitRequestBtn: "Submit to Approval Queue",
+    evaluationTitle: "Automated Eligibility & Overlap Analysis",
+    parsedDates: "Requested Period",
+    workingDays: "Business Days",
+    excludedHolidays: "Excluded Public Holidays",
+    balanceCheck: "Leave Balance Check",
+    daysAvailable: "available",
+    daysRemainingAfter: "remaining after request",
+    insufficientBalance: "Insufficient balance for requested days",
+    teamOverlap: "Department Overlap & Coverage",
+    noOverlap: "No conflicting absences in department",
+    overlapWith: "Overlaps with",
+    coverageLabel: "Team Coverage",
+    thresholdLabel: "Policy minimum",
+    suggestedWindows: "Conflict-Free Alternative Windows",
+    applyDates: "Apply Dates",
+    verdictAuto: "AUTO_ELIGIBLE (Low Risk)",
+    verdictReview: "NEEDS_MANAGER_REVIEW (Coverage Alert)",
+    verdictInsufficient: "INSUFFICIENT_BALANCE",
+    queueTitle: "Approval Queue",
+    filterAll: "All Requests",
+    filterPending: "Pending Only",
+    approveBtn: "Approve Leave",
+    rejectBtn: "Reject",
+    rejectWithSuggestionBtn: "Reject & Suggest Alt Dates",
+    downloadIcsBtn: "Download .ICS",
+    calendarTitle: "Department Leave Timeline (Aug - Sep 2026)",
+    calendarMonthAug: "August 2026",
+    calendarMonthSep: "September 2026",
+    statusPending: "Pending",
+    statusApproved: "Approved",
+    statusRejected: "Rejected",
+    submittedViaLabel: "Channel",
+    selfServiceFeedback:
+      "Self-service request submitted. Automated conflict check attached for your manager.",
+    noRequests: "No leave requests match this filter.",
+  },
+  offboarding: {
+    title: "Employee Offboarding & Liquidation",
+    subtitle:
+      "Calculate pro-rata unused leave compensation, schedule automated 18:00 IT access revocation, and verify physical asset returns.",
+    selectEmployee: "Select Active Employee",
+    reasonLabel: "Termination Reason",
+    reasonResignation: "Resignation",
+    reasonMutual: "Mutual Agreement",
+    reasonContractEnd: "Contract End",
+    lastDayLabel: "Last Working Day",
+    notesLabel: "Handover Notes",
+    notesPlaceholder: "Client transition, repository handover, or payroll remarks...",
+    generateDraftBtn: "Recalculate & Draft Exit Pack",
+    generatingBtn: "Generating...",
+    liquidationTitle: "Automated Financial Liquidation",
+    monthlySalary: "Monthly Base Salary",
+    dailyRate: "Daily Rate (Salary / 21.75)",
+    accruedYtd: "Accrued Leave YTD",
+    usedYtd: "Used Leave YTD",
+    unusedDays: "Unused Compensable Days",
+    unusedLeavePayout: "Unused Leave Payout",
+    finalMonthSalary: "Final Month Pro-Rata Salary",
+    totalSettlement: "Total Gross Settlement",
+    revocationTitle: "Security & Hardware Checklist",
+    phaseAuto: "Auto-Scheduled on Last Day 18:00",
+    phaseHuman: "Human Verification Required",
+    noticeTitle: "Exit & Liquidation Notice Preview",
+    printNotice: "Print A4 Notice",
+    downloadTxt: "Download .TXT",
+    downloadMd: "Download .MD",
+    humanGateTitle: "Final Exit Sign-Off",
+    humanGateWarning:
+      "Confirm all hardware returns and signed handover checks before finalizing.",
+    finalizeBtn: "Finalize Offboarding & Schedule Revocations",
+    finalizedBanner:
+      "Offboarding finalized. Employee archived, IT revocations queued, and Finance notified.",
+    noActiveEmployees: "All demo employees have been offboarded. Reset demo data to test again.",
+  },
+  directory: {
+    title: "Employee Directory & Company Policy",
+    subtitle:
+      "Live company roster reflecting every onboarding approval, leave deduction, probation milestone, and offboarding event.",
+    searchPlaceholder: "Search by name, role, or email...",
+    allDepartments: "All Departments",
+    colEmployee: "Employee",
+    colRoleDept: "Role & Department",
+    colStatus: "Status",
+    colLeave: "Leave Balance",
+    colSalary: "Monthly Gross",
+    colAssets: "Systems & Hardware",
+    statusActive: "Active",
+    statusOnboarding: "Onboarding",
+    statusMaternity: "Maternity Leave",
+    statusOffboarded: "Offboarded",
+    policyTitle: "Active HR Policy Rules",
+    policyAnnualLeave: "Standard Annual Leave",
+    policyCoverageThreshold: "Minimum Team Coverage",
+    policyDailyDivisor: "Liquidation Daily Divisor",
+    policyProbation: "Probation Period",
+    salaryBandsTitle: "Department Salary Bands (EUR)",
+    daysUnit: "days",
+  },
+  settings: {
+    title: "AI Engine & Policy Settings",
+    subtitle:
+      "Connect an optional OpenAI, Anthropic, or Gemini key in your browser, or run on the built-in deterministic parser.",
+    aiSectionTitle: "LLM Provider (Optional BYOK)",
+    providerLabel: "AI Execution Mode",
+    providerAuto: "Auto (Use server env key or Fallback)",
+    providerDeterministic: "Deterministic Rules + NLP Fallback Only",
+    providerOpenAi: "OpenAI (BYOK)",
+    providerAnthropic: "Anthropic Claude (BYOK)",
+    providerGemini: "Google Gemini (BYOK)",
+    apiKeyLabel: "API Key (stored locally in browser only)",
+    apiKeyPlaceholder: "sk-... / AIza... / sk-ant-...",
+    apiKeyHint:
+      "Sent only via request headers to stateless API routes; never stored on server.",
+    modelLabel: "Model Override (optional)",
+    policySectionTitle: "Company Leave Policy & Outbox Webhook",
+    annualDaysLabel: "Standard Annual Leave (Days)",
+    coverageThresholdLabel: "Min Coverage Warning Threshold (%)",
+    webhookLabel: "Real Webhook URL (Slack / Discord / JSON Endpoint, optional)",
+    webhookPlaceholder: "https://hooks.slack.com/services/...",
+    webhookHint:
+      "When set, Outbox notifications also dispatch a real HTTP POST request.",
+    saveBtn: "Save Settings",
+    closeBtn: "Cancel",
+  },
+  guide: {
+    title: "2-Minute Walkthrough Guide",
+    subtitle: "Follow these four checkpoints to demonstrate every workflow end-to-end.",
+    step1Title: "1. Command Center Overview",
+    step1Desc:
+      "Review active headcount (11 active + 1 on maternity leave) and the Autopilot vs. Human Responsibility matrix.",
+    step2Title: "2. Hiring & Onboarding",
+    step2Desc:
+      "Load a sample CV, run AI extraction, review the offer letter & IT tasks, then click Approve & Launch Onboarding.",
+    step3Title: "3. Leave Overlap Detection",
+    step3Desc:
+      "Run Vladislav Aug 10-14 to trigger the 40% Engineering coverage alert, inspect alternative dates, then approve or reject.",
+    step4Title: "4. Offboarding & Liquidation",
+    step4Desc:
+      "Select Cristina Bivol, inspect the automatic unused-leave payout, confirm hardware return checkboxes, and finalize exit.",
+    openRoute: "Open",
+  },
+  assistant: {
+    title: "Live HR Policy & Balance Assistant",
+    subtitle: "Answers strictly from live company roster and policy rules.",
+    placeholder: "Ask about balances, Aug 10-14 overlaps, hardware, or liquidation...",
+    sendBtn: "Ask",
+    quickPromptsLabel: "Sample Questions",
+    quickPrompts: [
+      "How many leave days does Vladislav Rusu have left?",
+      "Can Vladislav take leave Aug 10-14?",
+      "Who is on maternity leave?",
+      "What is the liquidation payout for Cristina Bivol?",
+    ],
+    factsLabel: "Grounded in live state",
+  },
+  common: {
+    close: "Close",
+    days: "days",
+    eurPerMonth: "EUR / mo",
+    status: "Status",
+    channel: "Channel",
+    recipient: "Recipient",
+    payloadPreview: "JSON Payload",
+    delivered: "Delivered",
+    loggedLocal: "Logged in Outbox",
+    failed: "Delivery Failed",
+  },
+};

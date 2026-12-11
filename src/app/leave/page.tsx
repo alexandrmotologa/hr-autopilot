@@ -1,0 +1,699 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  Calendar as CalendarIcon,
+  CheckCircle2,
+  Download,
+  Send,
+  Sparkles,
+  User,
+  Users,
+} from "lucide-react";
+import { LEAVE_PRESETS } from "@/lib/data/seed";
+import { evaluateLeaveRequest, LeaveEvaluationResult } from "@/lib/domain/leave-engine";
+import { buildLeaveIcsContent } from "@/lib/domain/workflows";
+import { parseIsoDate } from "@/lib/domain/calendar";
+import { useHr } from "@/lib/storage/store";
+import {
+  Department,
+  LeaveRequest,
+  ParsedLeaveInput,
+} from "@/lib/storage/types";
+import { downloadTextFile } from "@/lib/utils/download";
+import { HitlBadge } from "@/components/shared/HitlBadge";
+
+const TIMELINE_START = "2026-08-01";
+const TIMELINE_DAYS = 61; // Aug (31) + Sep (30)
+
+function dayOffsetInAugSep(iso: string): number {
+  const start = parseIsoDate(TIMELINE_START).getTime();
+  const target = parseIsoDate(iso).getTime();
+  return Math.round((target - start) / 86_400_000);
+}
+
+export default function LeavePage() {
+  const { state, dict, getAiHeaders, submitLeave, decideLeave } = useHr();
+
+  const activeEmployees = useMemo(
+    () => state.employees.filter((e) => e.status === "active" || e.status === "onboarding"),
+    [state.employees]
+  );
+
+  const [mode, setMode] = useState<"manager" | "employee">("manager");
+  const [selectedEmpId, setSelectedEmpId] = useState("emp-3"); // Vladislav Rusu
+  const [rawInput, setRawInput] = useState(LEAVE_PRESETS[0].rawTextEn);
+  const [checking, setChecking] = useState(false);
+  const [parsedInput, setParsedInput] = useState<ParsedLeaveInput | null>(null);
+  const [evaluation, setEvaluation] = useState<LeaveEvaluationResult | null>(null);
+  const [queueFilter, setQueueFilter] = useState<"all" | "pending">("all");
+  const [submittedNotice, setSubmittedNotice] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const selectedEmployee =
+    activeEmployees.find((e) => e.id === selectedEmpId) ?? activeEmployees[0];
+
+  const handleCheck = async () => {
+    if (!selectedEmployee || rawInput.trim().length < 3) return;
+    setChecking(true);
+    setSubmittedNotice(false);
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch("/api/ai/parse-leave", {
+        method: "POST",
+        headers: getAiHeaders(),
+        body: JSON.stringify({ rawText: rawInput }),
+      });
+      const json = (await res.json()) as {
+        data?: ParsedLeaveInput;
+        error?: string;
+      };
+      if (!res.ok || !json.data) {
+        setErrorMsg(json.error ?? "Failed to parse leave request.");
+        return;
+      }
+
+      setParsedInput(json.data);
+      const evalRes = evaluateLeaveRequest({
+        employee: selectedEmployee,
+        startDate: json.data.startDate,
+        endDate: json.data.endDate,
+        leaveType: json.data.leaveType,
+        employees: state.employees,
+        leaveRequests: state.leaveRequests,
+        policy: state.policy,
+      });
+      setEvaluation(evalRes);
+    } catch {
+      setErrorMsg("Network error while evaluating leave request.");
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const handleApplyAlternativeDates = (startDate: string, endDate: string) => {
+    if (!selectedEmployee || !parsedInput) return;
+    const nextParsed: ParsedLeaveInput = {
+      ...parsedInput,
+      startDate,
+      endDate,
+    };
+    setParsedInput(nextParsed);
+    setRawInput(`${nextParsed.reason} (${startDate} - ${endDate})`);
+    const evalRes = evaluateLeaveRequest({
+      employee: selectedEmployee,
+      startDate,
+      endDate,
+      leaveType: nextParsed.leaveType,
+      employees: state.employees,
+      leaveRequests: state.leaveRequests,
+      policy: state.policy,
+    });
+    setEvaluation(evalRes);
+  };
+
+  const handleSubmitToQueue = async () => {
+    if (!selectedEmployee || !parsedInput || !evaluation) return;
+    const isSlash = rawInput.trim().startsWith("/");
+    const req: LeaveRequest = {
+      id: `lv-${Date.now().toString(36)}`,
+      employeeId: selectedEmployee.id,
+      employeeName: selectedEmployee.fullName,
+      department: selectedEmployee.department,
+      leaveType: parsedInput.leaveType,
+      startDate: parsedInput.startDate,
+      endDate: parsedInput.endDate,
+      businessDays: evaluation.businessDays,
+      reason: parsedInput.reason,
+      submittedVia: isSlash
+        ? "slash_command"
+        : mode === "employee"
+          ? "employee_self_service"
+          : "manager_console",
+      status: "pending",
+      verdict: evaluation.verdict,
+      balanceBefore: evaluation.balanceBefore,
+      balanceAfter: evaluation.balanceAfter,
+      overlapCount: evaluation.overlapCount,
+      overlappingEmployeeNames: evaluation.overlappingEmployeeNames,
+      coveragePercent: evaluation.coveragePercent,
+      suggestedDates: evaluation.suggestedDates,
+      createdAt: new Date().toISOString(),
+    };
+
+    await submitLeave(req);
+    setSubmittedNotice(true);
+  };
+
+  const handleDownloadIcs = (req: LeaveRequest) => {
+    const ics = buildLeaveIcsContent(req, state.policy.companyName);
+    const slug = req.employeeName.toLowerCase().replace(/\s+/g, "-");
+    downloadTextFile(`leave-${slug}-${req.startDate}.ics`, ics, "text/calendar;charset=utf-8");
+  };
+
+  const filteredQueue = useMemo(() => {
+    return state.leaveRequests.filter((r) =>
+      queueFilter === "pending" ? r.status === "pending" : true
+    );
+  }, [state.leaveRequests, queueFilter]);
+
+  const timelineLeavesByDept = useMemo(() => {
+    const groups: Record<Department, LeaveRequest[]> = {
+      Engineering: [],
+      "Sales & Growth": [],
+      "Operations & Finance": [],
+    };
+    for (const req of state.leaveRequests) {
+      if (req.status === "rejected") continue;
+      if (req.endDate < "2026-08-01" || req.startDate > "2026-09-30") continue;
+      groups[req.department].push(req);
+    }
+    return groups;
+  }, [state.leaveRequests]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header + Mode Switch */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">
+            {dict.leave.title}
+          </h1>
+          <p className="mt-1 text-sm text-[#475569] max-w-3xl">{dict.leave.subtitle}</p>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Console mode"
+          className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-1 self-start shrink-0"
+        >
+          <button
+            type="button"
+            onClick={() => setMode("manager")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+              mode === "manager"
+                ? "bg-[#2563EB] text-white"
+                : "text-[#475569] hover:text-[#0F172A]"
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>{dict.leave.modeManager}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("employee")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+              mode === "employee"
+                ? "bg-[#2563EB] text-white"
+                : "text-[#475569] hover:text-[#0F172A]"
+            }`}
+          >
+            <User className="h-3.5 w-3.5" />
+            <span>{dict.leave.modeEmployee}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Natural Language Intake + Verification Card */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="ui-card rounded-xl p-5 space-y-4 lg:col-span-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-[#0F172A]">
+              {mode === "employee" ? dict.leave.modeEmployee : dict.leave.modeManager}
+            </h2>
+            <HitlBadge variant="auto" />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="leave-employee-select"
+              className="block text-xs font-medium text-[#0F172A]"
+            >
+              {dict.leave.employeeSelect}
+            </label>
+            <select
+              id="leave-employee-select"
+              value={selectedEmpId}
+              onChange={(e) => {
+                setSelectedEmpId(e.target.value);
+                setEvaluation(null);
+              }}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A]"
+            >
+              {activeEmployees.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.fullName} ({emp.department} · {emp.annualLeaveRemaining}{" "}
+                  {dict.directory.daysUnit})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-[#475569]">
+              {dict.leave.presetsLabel}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {LEAVE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedEmpId(preset.employeeId);
+                    setRawInput(
+                      state.locale === "ro" ? preset.rawTextRo : preset.rawTextEn
+                    );
+                    setEvaluation(null);
+                    setSubmittedNotice(false);
+                  }}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 ${
+                    preset.kind === "conflict"
+                      ? "border-amber-200 bg-[#FFFBEB] text-[#B45309] hover:bg-amber-100/70"
+                      : "border-emerald-200 bg-[#ECFDF5] text-[#047857] hover:bg-emerald-100/70"
+                  }`}
+                >
+                  {state.locale === "ro" ? preset.labelRo : preset.labelEn}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="leave-raw-input"
+              className="block text-xs font-medium text-[#0F172A]"
+            >
+              {dict.leave.inputLabel}
+            </label>
+            <textarea
+              id="leave-raw-input"
+              rows={3}
+              value={rawInput}
+              onChange={(e) => setRawInput(e.target.value)}
+              placeholder={dict.leave.inputPlaceholder}
+              className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            />
+          </div>
+
+          {errorMsg && (
+            <p className="rounded-lg border border-rose-200 bg-[#FFF1F2] px-3 py-2 text-xs text-[#BE123C]">
+              {errorMsg}
+            </p>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              disabled={checking || rawInput.trim().length < 3}
+              onClick={handleCheck}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 active:scale-[0.98] whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>{checking ? dict.leave.checkingBtn : dict.leave.checkBtn}</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Automated Eligibility & Overlap Card */}
+        <section className="ui-card rounded-xl p-5 space-y-4 lg:col-span-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-[#0F172A]">
+              {dict.leave.evaluationTitle}
+            </h2>
+            {evaluation && (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+                  evaluation.verdict === "AUTO_ELIGIBLE"
+                    ? "border-emerald-200 bg-[#ECFDF5] text-[#047857]"
+                    : evaluation.verdict === "NEEDS_MANAGER_REVIEW"
+                      ? "border-amber-200 bg-[#FFFBEB] text-[#B45309]"
+                      : "border-rose-200 bg-[#FFF1F2] text-[#BE123C]"
+                }`}
+              >
+                {evaluation.verdict === "AUTO_ELIGIBLE" ? (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                ) : (
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {evaluation.verdict === "AUTO_ELIGIBLE"
+                    ? dict.leave.verdictAuto
+                    : evaluation.verdict === "NEEDS_MANAGER_REVIEW"
+                      ? dict.leave.verdictReview
+                      : dict.leave.verdictInsufficient}
+                </span>
+              </span>
+            )}
+          </div>
+
+          {!evaluation || !parsedInput ? (
+            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-sm text-[#475569]">
+              {dict.leave.inputPlaceholder}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-xs text-[#475569]">{dict.leave.parsedDates}</p>
+                  <p className="font-mono-tabular mt-1 text-sm font-semibold text-[#0F172A]">
+                    {parsedInput.startDate} .. {parsedInput.endDate}
+                  </p>
+                  <p className="font-mono-tabular mt-0.5 text-xs text-[#475569]">
+                    {evaluation.businessDays} {dict.leave.workingDays}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-xs text-[#475569]">{dict.leave.balanceCheck}</p>
+                  <p className="font-mono-tabular mt-1 text-sm font-semibold text-[#0F172A]">
+                    {evaluation.balanceBefore} {dict.leave.daysAvailable} →{" "}
+                    {evaluation.balanceAfter} {dict.leave.daysRemainingAfter}
+                  </p>
+                  {!evaluation.hasSufficientBalance && (
+                    <p className="mt-0.5 text-xs font-medium text-[#BE123C]">
+                      {dict.leave.insufficientBalance}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {evaluation.excludedHolidays.length > 0 && (
+                <div className="rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs text-[#0F172A]">
+                  <span className="font-semibold">{dict.leave.excludedHolidays}: </span>
+                  {evaluation.excludedHolidays
+                    .map((h) => `${h.date} (${state.locale === "ro" ? h.nameRo : h.nameEn})`)
+                    .join(", ")}
+                </div>
+              )}
+
+              <div
+                className={`rounded-lg border p-3 text-xs ${
+                  evaluation.coveragePercent < evaluation.thresholdPercent ||
+                  evaluation.overlapCount > 0
+                    ? "border-rose-200 bg-[#FFF1F2]/70 text-[#0F172A]"
+                    : "border-emerald-200 bg-[#ECFDF5]/70 text-[#0F172A]"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold">{dict.leave.teamOverlap}</span>
+                  <span className="font-mono-tabular font-semibold">
+                    {dict.leave.coverageLabel}: {evaluation.coveragePercent}% (
+                    {dict.leave.thresholdLabel}: {evaluation.thresholdPercent}%)
+                  </span>
+                </div>
+                <p className="mt-1 text-[#475569]">
+                  {evaluation.overlapCount > 0
+                    ? `${dict.leave.overlapWith}: ${evaluation.overlappingEmployeeNames.join(", ")}`
+                    : dict.leave.noOverlap}
+                </p>
+              </div>
+
+              {evaluation.suggestedDates.length > 0 && (
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-xs font-semibold text-[#0F172A]">
+                    {dict.leave.suggestedWindows}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {evaluation.suggestedDates.map((win) => (
+                      <button
+                        key={`${win.startDate}-${win.endDate}`}
+                        type="button"
+                        onClick={() =>
+                          handleApplyAlternativeDates(win.startDate, win.endDate)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-blue-50 hover:border-blue-300 whitespace-nowrap shrink-0"
+                      >
+                        <span className="font-mono-tabular">
+                          {win.startDate} .. {win.endDate} ({win.coveragePercent}%)
+                        </span>
+                        <span className="text-[#2563EB] font-semibold">
+                          {dict.leave.applyDates}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {submittedNotice ? (
+                <div className="rounded-lg border border-emerald-200 bg-[#ECFDF5] px-3 py-2.5 text-xs font-medium text-[#047857]">
+                  {dict.leave.selfServiceFeedback}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSubmitToQueue}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 active:scale-[0.98] whitespace-nowrap shrink-0"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>{dict.leave.submitRequestBtn}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Department Leave Timeline (Aug - Sep 2026) */}
+      <section className="ui-card rounded-xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CalendarIcon className="h-4 w-4 text-[#2563EB]" />
+            <h2 className="text-base font-semibold text-[#0F172A]">
+              {dict.leave.calendarTitle}
+            </h2>
+          </div>
+          <div className="flex items-center gap-3 text-xs text-[#475569]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-xs bg-[#059669]" />
+              <span>{dict.leave.statusApproved}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-xs bg-[#D97706]" />
+              <span>{dict.leave.statusPending}</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <div className="min-w-[680px] space-y-3">
+            <div className="grid grid-cols-12 text-xs font-medium text-[#475569] border-b border-slate-200 pb-1.5">
+              <div className="col-span-3">{dict.onboarding.department}</div>
+              <div className="col-span-9 grid grid-cols-2">
+                <span>{dict.leave.calendarMonthAug}</span>
+                <span>{dict.leave.calendarMonthSep}</span>
+              </div>
+            </div>
+
+            {(["Engineering", "Sales & Growth", "Operations & Finance"] as Department[]).map(
+              (dept) => {
+                const items = timelineLeavesByDept[dept];
+                return (
+                  <div key={dept} className="grid grid-cols-12 items-start gap-2 py-1">
+                    <div className="col-span-3 text-xs font-semibold text-[#0F172A] pt-1">
+                      {dept}
+                    </div>
+                    <div className="col-span-9 space-y-1.5">
+                      {items.length === 0 ? (
+                        <div className="h-6 rounded border border-dashed border-slate-200 bg-slate-50/50" />
+                      ) : (
+                        items.map((req) => {
+                          const startOff = Math.max(0, dayOffsetInAugSep(req.startDate));
+                          const endOff = Math.min(
+                            TIMELINE_DAYS - 1,
+                            dayOffsetInAugSep(req.endDate)
+                          );
+                          const leftPct = (startOff / TIMELINE_DAYS) * 100;
+                          const widthPct = Math.max(
+                            6,
+                            ((endOff - startOff + 1) / TIMELINE_DAYS) * 100
+                          );
+                          return (
+                            <div
+                              key={req.id}
+                              className="relative h-7 rounded bg-slate-100 border border-slate-200/80"
+                            >
+                              <div
+                                style={{
+                                  left: `${leftPct}%`,
+                                  width: `${Math.min(100 - leftPct, widthPct)}%`,
+                                }}
+                                title={`${req.employeeName}: ${req.startDate} .. ${req.endDate}`}
+                                className={`absolute top-0.5 bottom-0.5 flex items-center overflow-hidden rounded px-2 text-[11px] font-medium text-white ${
+                                  req.status === "approved"
+                                    ? "bg-[#059669]"
+                                    : "bg-[#D97706]"
+                                }`}
+                              >
+                                <span className="truncate">
+                                  {req.employeeName.split(" ")[0]} ({req.startDate.slice(5)}..
+                                  {req.endDate.slice(5)})
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Manager Approval Queue */}
+      {mode === "manager" && (
+        <section className="ui-card rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-[#0F172A]">
+                {dict.leave.queueTitle}
+              </h2>
+              <HitlBadge variant="human_gate" />
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setQueueFilter("all")}
+                className={`rounded-lg border px-3 py-1 text-xs font-medium whitespace-nowrap shrink-0 ${
+                  queueFilter === "all"
+                    ? "border-[#2563EB] bg-blue-50 text-[#2563EB]"
+                    : "border-slate-200 bg-white text-[#475569]"
+                }`}
+              >
+                {dict.leave.filterAll}
+              </button>
+              <button
+                type="button"
+                onClick={() => setQueueFilter("pending")}
+                className={`rounded-lg border px-3 py-1 text-xs font-medium whitespace-nowrap shrink-0 ${
+                  queueFilter === "pending"
+                    ? "border-[#2563EB] bg-blue-50 text-[#2563EB]"
+                    : "border-slate-200 bg-white text-[#475569]"
+                }`}
+              >
+                {dict.leave.filterPending}
+              </button>
+            </div>
+          </div>
+
+          {filteredQueue.length === 0 ? (
+            <p className="text-sm text-[#475569]">{dict.leave.noRequests}</p>
+          ) : (
+            <div className="space-y-3">
+              {filteredQueue.map((req) => {
+                const managerLabel =
+                  req.department === "Engineering"
+                    ? "Alina Lungu"
+                    : req.department === "Sales & Growth"
+                      ? "Igor Sava"
+                      : "Sergiu Lungu";
+
+                const altSuggestion = req.suggestedDates[0];
+
+                return (
+                  <div
+                    key={req.id}
+                    className="rounded-xl border border-slate-200 bg-white p-4"
+                  >
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-[#0F172A]">
+                            {req.employeeName}
+                          </span>
+                          <span className="text-xs text-[#475569]">{req.department}</span>
+                          <span
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap shrink-0 ${
+                              req.status === "approved"
+                                ? "border-emerald-200 bg-[#ECFDF5] text-[#047857]"
+                                : req.status === "rejected"
+                                  ? "border-rose-200 bg-[#FFF1F2] text-[#BE123C]"
+                                  : "border-amber-200 bg-[#FFFBEB] text-[#B45309]"
+                            }`}
+                          >
+                            {req.status === "approved"
+                              ? dict.leave.statusApproved
+                              : req.status === "rejected"
+                                ? dict.leave.statusRejected
+                                : dict.leave.statusPending}
+                          </span>
+                        </div>
+
+                        <p className="font-mono-tabular text-xs text-[#0F172A]">
+                          {req.startDate} .. {req.endDate} · {req.businessDays}{" "}
+                          {dict.leave.workingDays} · {dict.leave.coverageLabel}{" "}
+                          {req.coveragePercent}%
+                        </p>
+                        <p className="text-xs text-[#475569]">{req.reason}</p>
+                        {req.decisionNote && (
+                          <p className="text-xs font-medium text-[#B45309]">
+                            {req.decisionNote}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {req.status === "pending" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                decideLeave({
+                                  requestId: req.id,
+                                  decision: "approved",
+                                  decidedBy: managerLabel,
+                                })
+                              }
+                              className="rounded-lg bg-[#059669] px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 active:scale-[0.98] whitespace-nowrap shrink-0"
+                            >
+                              {dict.leave.approveBtn}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                decideLeave({
+                                  requestId: req.id,
+                                  decision: "rejected",
+                                  decidedBy: managerLabel,
+                                  decisionNote: altSuggestion
+                                    ? `Suggested alternative: ${altSuggestion.startDate} - ${altSuggestion.endDate} (${altSuggestion.coveragePercent}% coverage)`
+                                    : "Declined due to team coverage conflict.",
+                                })
+                              }
+                              className="rounded-lg border border-rose-200 bg-[#FFF1F2] px-3 py-1.5 text-xs font-medium text-[#BE123C] hover:bg-rose-100 active:scale-[0.98] whitespace-nowrap shrink-0"
+                            >
+                              {altSuggestion
+                                ? dict.leave.rejectWithSuggestionBtn
+                                : dict.leave.rejectBtn}
+                            </button>
+                          </>
+                        )}
+
+                        {req.status === "approved" && (
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadIcs(req)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>{dict.leave.downloadIcsBtn}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

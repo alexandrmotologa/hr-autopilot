@@ -1,0 +1,538 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { CheckCircle2, FileText, ListChecks, Sparkles } from "lucide-react";
+import { CANDIDATE_PRESETS } from "@/lib/data/seed";
+import {
+  buildOfferLetterText,
+  buildOnboardingTasks,
+  buildProbationMilestones,
+  checkSalaryBudgetBand,
+} from "@/lib/domain/workflows";
+import { useHr } from "@/lib/storage/store";
+import {
+  ContractType,
+  Department,
+  Employee,
+  ParsedCandidate,
+} from "@/lib/storage/types";
+import { HitlBadge } from "@/components/shared/HitlBadge";
+import { PrintableDoc } from "@/components/shared/PrintableDoc";
+
+export default function OnboardingPage() {
+  const { state, dict, getAiHeaders, approveOnboarding } = useHr();
+
+  const [rawText, setRawText] = useState(CANDIDATE_PRESETS[0].rawText);
+  const [parsing, setParsing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [engineUsed, setEngineUsed] = useState<string>("deterministic-fallback");
+  const [candidate, setCandidate] = useState<ParsedCandidate | null>(null);
+  const [activeTab, setActiveTab] = useState<"offer" | "tasks">("offer");
+  const [taskChecked, setTaskChecked] = useState<Record<string, boolean>>({});
+  const [approverName, setApproverName] = useState("Alina Lungu (Tech Lead)");
+  const [approvedEmployeeId, setApprovedEmployeeId] = useState<string | null>(null);
+
+  const handleAnalyze = async () => {
+    if (rawText.trim().length < 5) return;
+    setParsing(true);
+    setErrorMsg(null);
+    setApprovedEmployeeId(null);
+
+    try {
+      const res = await fetch("/api/ai/parse-candidate", {
+        method: "POST",
+        headers: getAiHeaders(),
+        body: JSON.stringify({ rawText }),
+      });
+      const json = (await res.json()) as {
+        data?: ParsedCandidate;
+        engine?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.data) {
+        setErrorMsg(json.error ?? "Failed to analyze candidate.");
+        return;
+      }
+      setCandidate(json.data);
+      setEngineUsed(json.engine ?? "deterministic-fallback");
+
+      const tasks = buildOnboardingTasks(json.data);
+      const initialChecks: Record<string, boolean> = {};
+      for (const t of tasks) {
+        initialChecks[t.id] = t.completed;
+      }
+      setTaskChecked(initialChecks);
+    } catch {
+      setErrorMsg("Network error while analyzing candidate.");
+    } finally {
+      setParsing(false);
+    }
+  };
+
+  const budgetCheck = useMemo(() => {
+    if (!candidate) return null;
+    return checkSalaryBudgetBand(
+      candidate.department,
+      candidate.monthlySalaryEur,
+      state.policy
+    );
+  }, [candidate, state.policy]);
+
+  const tasks = useMemo(() => {
+    if (!candidate) return [];
+    return buildOnboardingTasks(candidate);
+  }, [candidate]);
+
+  const offerText = useMemo(() => {
+    if (!candidate) return "";
+    return buildOfferLetterText(candidate, state.policy, state.locale);
+  }, [candidate, state.policy, state.locale]);
+
+  const handleApprove = async () => {
+    if (!candidate) return;
+    const empId = `emp-${Date.now().toString(36)}`;
+    const probation = buildProbationMilestones(
+      candidate.startDate,
+      empId,
+      state.policy.probationDays
+    );
+
+    const tools =
+      candidate.department === "Engineering"
+        ? ["Google Workspace", "Slack", "GitHub Org", "Jira", "AWS Staging"]
+        : candidate.department === "Sales & Growth"
+          ? ["Google Workspace", "Slack", "HubSpot CRM", "Google Analytics"]
+          : ["Google Workspace", "Slack", "1C ERP", "Notion"];
+
+    const newEmployee: Employee = {
+      id: empId,
+      fullName: candidate.fullName,
+      email: candidate.email,
+      role: candidate.role,
+      department: candidate.department,
+      monthlySalaryEur: candidate.monthlySalaryEur,
+      startDate: candidate.startDate,
+      status: "onboarding",
+      contractType: candidate.contractType,
+      annualLeaveTotal: state.policy.annualLeaveStandardDays,
+      annualLeaveRemaining: state.policy.annualLeaveStandardDays,
+      annualLeaveUsedYtd: 0,
+      managerName: approverName.split(" (")[0],
+      tools,
+      hardware: [
+        {
+          id: `hw-${empId}-1`,
+          name: "MacBook Pro 14 M3",
+          serialNumber: `SN-NEW-${empId.slice(-4).toUpperCase()}`,
+          returned: false,
+        },
+        {
+          id: `hw-${empId}-2`,
+          name: "Office Keycard (Queued)",
+          serialNumber: `KEY-${empId.slice(-3).toUpperCase()}`,
+          returned: false,
+        },
+      ],
+      skills: candidate.skills,
+      probationEndDate: probation.probationEndDate,
+      probationMilestones: probation.milestones,
+    };
+
+    await approveOnboarding({
+      employee: newEmployee,
+      approvedBy: approverName,
+      aiEngine: engineUsed,
+    });
+    setApprovedEmployeeId(empId);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">
+          {dict.onboarding.title}
+        </h1>
+        <p className="text-sm text-[#475569] max-w-3xl">{dict.onboarding.subtitle}</p>
+      </div>
+
+      {/* Step 1: Candidate Intake */}
+      <section className="no-print ui-card rounded-xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-[#0F172A]">
+            {dict.onboarding.stepIntakeTitle}
+          </h2>
+          <HitlBadge variant="auto" />
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-[#475569]">
+            {dict.onboarding.presetsLabel}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {CANDIDATE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  setRawText(preset.rawText);
+                  setApprovedEmployeeId(null);
+                }}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-100 whitespace-nowrap shrink-0"
+              >
+                {state.locale === "ro" ? preset.labelRo : preset.labelEn}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="candidate-raw-text"
+            className="block text-xs font-medium text-[#0F172A]"
+          >
+            {dict.onboarding.rawLabel}
+          </label>
+          <textarea
+            id="candidate-raw-text"
+            rows={6}
+            value={rawText}
+            onChange={(e) => setRawText(e.target.value)}
+            placeholder={dict.onboarding.rawPlaceholder}
+            className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white p-3 text-xs leading-relaxed text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+          />
+        </div>
+
+        {errorMsg && (
+          <p className="rounded-lg border border-rose-200 bg-[#FFF1F2] px-3 py-2 text-xs text-[#BE123C]">
+            {errorMsg}
+          </p>
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={parsing || rawText.trim().length < 5}
+            onClick={handleAnalyze}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 active:scale-[0.98] whitespace-nowrap shrink-0"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>
+              {parsing ? dict.onboarding.analyzingBtn : dict.onboarding.analyzeBtn}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      {/* Step 2 & 3: Review, Offer Letter, IT Tasks & Human Gate */}
+      {candidate && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Editable Candidate Profile */}
+          <section className="no-print ui-card rounded-xl p-5 space-y-4 lg:col-span-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-[#0F172A]">
+                {dict.onboarding.stepReviewTitle}
+              </h2>
+              <span className="font-mono-tabular rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-[#475569] whitespace-nowrap shrink-0">
+                {dict.onboarding.engineTag}: {engineUsed}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="cand-name" className="block text-xs font-medium text-[#0F172A]">
+                  {dict.onboarding.fullName}
+                </label>
+                <input
+                  id="cand-name"
+                  type="text"
+                  value={candidate.fullName}
+                  onChange={(e) =>
+                    setCandidate({ ...candidate, fullName: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="cand-email" className="block text-xs font-medium text-[#0F172A]">
+                  {dict.onboarding.email}
+                </label>
+                <input
+                  id="cand-email"
+                  type="email"
+                  value={candidate.email}
+                  onChange={(e) => setCandidate({ ...candidate, email: e.target.value })}
+                  className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="cand-role" className="block text-xs font-medium text-[#0F172A]">
+                  {dict.onboarding.role}
+                </label>
+                <input
+                  id="cand-role"
+                  type="text"
+                  value={candidate.role}
+                  onChange={(e) => setCandidate({ ...candidate, role: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="cand-dept" className="block text-xs font-medium text-[#0F172A]">
+                  {dict.onboarding.department}
+                </label>
+                <select
+                  id="cand-dept"
+                  value={candidate.department}
+                  onChange={(e) =>
+                    setCandidate({
+                      ...candidate,
+                      department: e.target.value as Department,
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                >
+                  <option value="Engineering">Engineering</option>
+                  <option value="Sales & Growth">Sales & Growth</option>
+                  <option value="Operations & Finance">Operations & Finance</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="cand-contract"
+                  className="block text-xs font-medium text-[#0F172A]"
+                >
+                  {dict.onboarding.contractType}
+                </label>
+                <select
+                  id="cand-contract"
+                  value={candidate.contractType}
+                  onChange={(e) =>
+                    setCandidate({
+                      ...candidate,
+                      contractType: e.target.value as ContractType,
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                >
+                  <option value="Full-Time CIM">Full-Time CIM</option>
+                  <option value="B2B Contractor">B2B Contractor</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="cand-salary" className="block text-xs font-medium text-[#0F172A]">
+                  {dict.onboarding.salaryEur}
+                </label>
+                <input
+                  id="cand-salary"
+                  type="number"
+                  min={500}
+                  value={candidate.monthlySalaryEur}
+                  onChange={(e) =>
+                    setCandidate({
+                      ...candidate,
+                      monthlySalaryEur: Number(e.target.value) || 0,
+                    })
+                  }
+                  className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="cand-start" className="block text-xs font-medium text-[#0F172A]">
+                  {dict.onboarding.startDate}
+                </label>
+                <input
+                  id="cand-start"
+                  type="date"
+                  value={candidate.startDate}
+                  onChange={(e) =>
+                    setCandidate({ ...candidate, startDate: e.target.value })
+                  }
+                  className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                />
+              </div>
+            </div>
+
+            {budgetCheck && (
+              <div
+                className={`rounded-lg border px-3 py-2 text-xs ${
+                  budgetCheck.withinBand
+                    ? "border-emerald-200 bg-[#ECFDF5] text-[#047857]"
+                    : "border-amber-200 bg-[#FFFBEB] text-[#B45309]"
+                }`}
+              >
+                <span className="font-medium">
+                  {budgetCheck.status === "within_band"
+                    ? dict.onboarding.budgetWithin
+                    : budgetCheck.status === "above_band"
+                      ? dict.onboarding.budgetAbove
+                      : dict.onboarding.budgetBelow}
+                </span>{" "}
+                <span className="font-mono-tabular">
+                  ({budgetCheck.minEur} - {budgetCheck.maxEur} EUR)
+                </span>
+              </div>
+            )}
+
+            <div>
+              <p className="text-xs font-medium text-[#475569]">{dict.onboarding.skills}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {candidate.skills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-[#0F172A]"
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Human Gate */}
+            <div className="rounded-xl border border-amber-200 bg-[#FFFBEB]/60 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-[#0F172A]">
+                  {dict.onboarding.humanGateTitle}
+                </h3>
+                <HitlBadge variant="human_gate" />
+              </div>
+              <p className="text-xs leading-relaxed text-[#475569]">
+                {dict.onboarding.humanGateDesc}
+              </p>
+
+              <div className="space-y-1">
+                <label htmlFor="approver-select" className="sr-only">
+                  Approver
+                </label>
+                <select
+                  id="approver-select"
+                  value={approverName}
+                  onChange={(e) => setApproverName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-[#0F172A]"
+                >
+                  <option value="Alina Lungu (Tech Lead)">Alina Lungu (Tech Lead)</option>
+                  <option value="Igor Sava (Head of Sales)">Igor Sava (Head of Sales)</option>
+                  <option value="Sergiu Lungu (Finance Controller)">
+                    Sergiu Lungu (Finance Controller)
+                  </option>
+                </select>
+              </div>
+
+              {approvedEmployeeId ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-[#ECFDF5] px-3 py-2.5 text-xs text-[#047857]">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>{dict.onboarding.approvedBanner}</span>
+                  </span>
+                  <Link
+                    href="/directory"
+                    className="btn-nowrap font-semibold underline hover:text-emerald-900"
+                  >
+                    {dict.onboarding.viewInDirectory}
+                  </Link>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleApprove}
+                  className="w-full rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 active:scale-[0.98] whitespace-nowrap shrink-0"
+                >
+                  {dict.onboarding.approveBtn}
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Generated Artifacts Tabs (Offer Letter & Provisioning Tasks) */}
+          <section className="ui-card rounded-xl p-5 space-y-4 lg:col-span-7">
+            <div className="no-print flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+              <button
+                type="button"
+                onClick={() => setActiveTab("offer")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+                  activeTab === "offer"
+                    ? "bg-blue-50 text-[#2563EB]"
+                    : "text-[#475569] hover:bg-slate-100"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>{dict.onboarding.tabOffer}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("tasks")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+                  activeTab === "tasks"
+                    ? "bg-blue-50 text-[#2563EB]"
+                    : "text-[#475569] hover:bg-slate-100"
+                }`}
+              >
+                <ListChecks className="h-3.5 w-3.5" />
+                <span>{dict.onboarding.tabTasks}</span>
+              </button>
+            </div>
+
+            {activeTab === "offer" ? (
+              <PrintableDoc
+                title={dict.onboarding.tabOffer}
+                filenameBase={`offer-${candidate.fullName.toLowerCase().replace(/\s+/g, "-")}`}
+                content={offerText}
+                kind="offer"
+              />
+            ) : (
+              <div className="space-y-2.5">
+                {tasks.map((task) => {
+                  const checked = Boolean(taskChecked[task.id]);
+                  return (
+                    <label
+                      key={task.id}
+                      className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3 hover:bg-slate-50"
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setTaskChecked((prev) => ({
+                              ...prev,
+                              [task.id]: e.target.checked,
+                            }))
+                          }
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#2563EB]"
+                        />
+                        <span
+                          className={`text-sm ${
+                            checked ? "text-[#0F172A]" : "text-[#475569]"
+                          }`}
+                        >
+                          {state.locale === "ro" ? task.titleRo : task.titleEn}
+                        </span>
+                      </div>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap shrink-0 ${
+                          task.automated
+                            ? "border-emerald-200 bg-[#ECFDF5] text-[#047857]"
+                            : "border-amber-200 bg-[#FFFBEB] text-[#B45309]"
+                        }`}
+                      >
+                        {task.automated
+                          ? dict.onboarding.taskOwnerAuto
+                          : dict.onboarding.taskOwnerHuman}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

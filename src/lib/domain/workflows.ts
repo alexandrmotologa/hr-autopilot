@@ -1,0 +1,358 @@
+import {
+  BudgetBandCheck,
+  CompanyPolicy,
+  Department,
+  Employee,
+  LeaveRequest,
+  LiquidationResult,
+  Locale,
+  OffboardingTask,
+  OnboardingTask,
+  ParsedCandidate,
+  ProbationMilestone,
+  TerminationReason,
+} from "../storage/types";
+import { addDaysIso } from "./calendar";
+
+export function checkSalaryBudgetBand(
+  department: Department,
+  salaryEur: number,
+  policy: CompanyPolicy
+): BudgetBandCheck {
+  const band = policy.departmentSalaryBands[department];
+  if (salaryEur < band.min) {
+    return {
+      withinBand: false,
+      minEur: band.min,
+      maxEur: band.max,
+      status: "below_band",
+    };
+  }
+  if (salaryEur > band.max) {
+    return {
+      withinBand: false,
+      minEur: band.min,
+      maxEur: band.max,
+      status: "above_band",
+    };
+  }
+  return {
+    withinBand: true,
+    minEur: band.min,
+    maxEur: band.max,
+    status: "within_band",
+  };
+}
+
+export function buildProbationMilestones(
+  startDate: string,
+  employeeId: string,
+  probationDays = 90
+): { probationEndDate: string; milestones: ProbationMilestone[] } {
+  const probationEndDate = addDaysIso(startDate, probationDays);
+  return {
+    probationEndDate,
+    milestones: [
+      {
+        id: `${employeeId}-prob-30`,
+        day: 30,
+        dueDate: addDaysIso(startDate, 30),
+        titleEn: "Day 30 setup and tool access verification",
+        titleRo: "Ziua 30: verificare integrare și accese sisteme",
+        completed: false,
+      },
+      {
+        id: `${employeeId}-prob-80`,
+        day: 80,
+        dueDate: addDaysIso(startDate, 80),
+        titleEn: "Day 80 manager probation evaluation",
+        titleRo: "Ziua 80: evaluare manager perioadă de probă",
+        completed: false,
+      },
+    ],
+  };
+}
+
+export function buildOnboardingTasks(candidate: ParsedCandidate): OnboardingTask[] {
+  const deptChannel =
+    candidate.department === "Engineering"
+      ? "#engineering"
+      : candidate.department === "Sales & Growth"
+        ? "#sales-growth"
+        : "#operations";
+
+  const toolTask: OnboardingTask =
+    candidate.department === "Engineering"
+      ? {
+          id: "ob-3",
+          titleEn: "Provision GitHub organization, Jira, and AWS staging access",
+          titleRo: "Configurare acces GitHub org, Jira și mediu staging AWS",
+          owner: "System Auto-Queued",
+          category: "account",
+          completed: true,
+          automated: true,
+        }
+      : candidate.department === "Sales & Growth"
+        ? {
+            id: "ob-3",
+            titleEn: "Provision HubSpot CRM seat and Google Analytics access",
+            titleRo: "Configurare cont HubSpot CRM și acces Google Analytics",
+            owner: "System Auto-Queued",
+            category: "account",
+            completed: true,
+            automated: true,
+          }
+        : {
+            id: "ob-3",
+            titleEn: "Provision ERP Finance portal and Notion workspace seat",
+            titleRo: "Configurare acces portal ERP Financiar și Notion",
+            owner: "System Auto-Queued",
+            category: "account",
+            completed: true,
+            automated: true,
+          };
+
+  return [
+    {
+      id: "ob-1",
+      titleEn: `Provision Google Workspace mailbox (${candidate.email})`,
+      titleRo: `Creare cont Google Workspace (${candidate.email})`,
+      owner: "System Auto-Queued",
+      category: "account",
+      completed: true,
+      automated: true,
+    },
+    {
+      id: "ob-2",
+      titleEn: `Invite to Slack channels (#general, ${deptChannel}, #onboarding)`,
+      titleRo: `Invitație pe canalele Slack (#general, ${deptChannel}, #onboarding)`,
+      owner: "System Auto-Queued",
+      category: "account",
+      completed: true,
+      automated: true,
+    },
+    toolTask,
+    {
+      id: "ob-4",
+      titleEn: "Assign MacBook Pro workstation and Office Keycard",
+      titleRo: "Alocare laptop MacBook Pro și cartelă acces birou",
+      owner: "IT / Manager Confirm",
+      category: "hardware",
+      completed: false,
+      automated: false,
+    },
+    {
+      id: "ob-5",
+      titleEn: "Schedule Day-1 welcome brief and Day-30 / Day-80 probation checks",
+      titleRo: "Programare mesaj bun venit Ziua 1 și evaluări probă Ziua 30 / 80",
+      owner: "System Auto-Queued",
+      category: "hr",
+      completed: true,
+      automated: true,
+    },
+  ];
+}
+
+export function buildOffboardingTasks(employee: Employee): OffboardingTask[] {
+  const tasks: OffboardingTask[] = [
+    {
+      id: "off-auto-sso",
+      titleEn: `Auto-revoke Google Workspace SSO and ${employee.tools.join(", ")} tokens at 18:00`,
+      titleRo: `Revocare automată SSO Google Workspace și tokenuri ${employee.tools.join(", ")} la 18:00`,
+      phase: "auto_scheduled_1800",
+      completed: true,
+      automated: true,
+    },
+    {
+      id: "off-auto-forward",
+      titleEn: `Configure email forwarding from ${employee.email} to department lead`,
+      titleRo: `Configurare redirecționare email de pe ${employee.email} către managerul de departament`,
+      phase: "auto_scheduled_1800",
+      completed: true,
+      automated: true,
+    },
+  ];
+
+  for (const asset of employee.hardware) {
+    tasks.push({
+      id: `off-hw-${asset.id}`,
+      titleEn: `Confirm physical return: ${asset.name} (${asset.serialNumber})`,
+      titleRo: `Confirmare predare fizică: ${asset.name} (${asset.serialNumber})`,
+      phase: "human_verification",
+      assetId: asset.id,
+      completed: Boolean(asset.returned),
+      automated: false,
+    });
+  }
+
+  tasks.push({
+    id: "off-human-act",
+    titleEn: "Confirm signed exit handover act and final liquidation approval",
+    titleRo: "Confirmare act predare-primire semnat și aprobare lichidare finală",
+    phase: "human_verification",
+    completed: false,
+    automated: false,
+  });
+
+  return tasks;
+}
+
+export function buildOfferLetterText(
+  candidate: ParsedCandidate,
+  policy: CompanyPolicy,
+  locale: Locale
+): string {
+  const probationEnd = addDaysIso(candidate.startDate, policy.probationDays);
+  if (locale === "ro") {
+    return [
+      `${policy.companyName.toUpperCase()} | OFERTĂ DE ANGAJARE`,
+      `Data emiterii: 2026-08-03`,
+      ``,
+      `Către: ${candidate.fullName} (${candidate.email})`,
+      `Funcția propusă: ${candidate.role}`,
+      `Departament: ${candidate.department}`,
+      `Tip contract: ${candidate.contractType}`,
+      `Data de început: ${candidate.startDate}`,
+      `Perioadă de probă: ${policy.probationDays} zile calendaristice (până la ${probationEnd})`,
+      `Remunerație lunară brută: ${candidate.monthlySalaryEur.toLocaleString("en-US")} EUR`,
+      `Concediu anual de odihnă: ${policy.annualLeaveStandardDays} zile lucrătoare / an`,
+      ``,
+      `Competențe validate:`,
+      candidate.skills.map((s) => `- ${s}`).join("\n"),
+      ``,
+      `Pași următori:`,
+      `1. Confirmarea acestei oferte prin aprobarea managerului de departament.`,
+      `2. Alocarea automată a conturilor corporative și a echipamentului IT.`,
+      `3. Semnarea contractului înainte de data de început.`,
+      ``,
+      `Aprobat spre emitere: Conducerea ${policy.companyName}`,
+    ].join("\n");
+  }
+
+  return [
+    `${policy.companyName.toUpperCase()} | EMPLOYMENT OFFER LETTER`,
+    `Issue Date: 2026-08-03`,
+    ``,
+    `To: ${candidate.fullName} (${candidate.email})`,
+    `Position: ${candidate.role}`,
+    `Department: ${candidate.department}`,
+    `Contract Type: ${candidate.contractType}`,
+    `Start Date: ${candidate.startDate}`,
+    `Probation Period: ${policy.probationDays} calendar days (ending ${probationEnd})`,
+    `Monthly Gross Compensation: ${candidate.monthlySalaryEur.toLocaleString("en-US")} EUR`,
+    `Annual Paid Leave: ${policy.annualLeaveStandardDays} working days / year`,
+    ``,
+    `Validated Competencies:`,
+    candidate.skills.map((s) => `- ${s}`).join("\n"),
+    ``,
+    `Next Steps:`,
+    `1. Final human approval of compensation and start date by the hiring manager.`,
+    `2. Automated provisioning of corporate accounts and workstation assignment.`,
+    `3. Contract signature prior to the start date.`,
+    ``,
+    `Authorized for issuance: ${policy.companyName} Operations`,
+  ].join("\n");
+}
+
+export function buildTerminationNoticeText(params: {
+  employee: Employee;
+  reason: TerminationReason;
+  liquidation: LiquidationResult;
+  notes: string;
+  policy: CompanyPolicy;
+  locale: Locale;
+}): string {
+  const { employee, reason, liquidation, notes, policy, locale } = params;
+  const reasonLabelEn =
+    reason === "resignation"
+      ? "Employee Resignation"
+      : reason === "mutual_agreement"
+        ? "Mutual Agreement"
+        : "Contract Completion";
+  const reasonLabelRo =
+    reason === "resignation"
+      ? "Demisie la inițiativa angajatului"
+      : reason === "mutual_agreement"
+        ? "Acordul părților"
+        : "Expirarea termenului contractual";
+
+  if (locale === "ro") {
+    return [
+      `${policy.companyName.toUpperCase()} | NOTĂ DE ÎNCETARE ȘI LICHIDARE`,
+      `Angajat: ${employee.fullName} (${employee.email})`,
+      `Funcție / Departament: ${employee.role} | ${employee.department}`,
+      `Motiv încetare: ${reasonLabelRo}`,
+      `Ultima zi de lucru: ${liquidation.lastWorkingDay}`,
+      ``,
+      `Calcul lichidare financiară:`,
+      `- Salariu lunar de bază: ${liquidation.monthlySalaryEur.toFixed(2)} EUR`,
+      `- Tarif zilnic (salariu / ${policy.dailyDivisor}): ${liquidation.dailyRateEur.toFixed(2)} EUR`,
+      `- Concediu acumulat YTD: ${liquidation.accruedDaysYtd.toFixed(2)} zile`,
+      `- Zile concediu nefolosite compensate: ${liquidation.unusedLeaveDays.toFixed(2)} zile -> ${liquidation.unusedLeavePayoutEur.toFixed(2)} EUR`,
+      `- Salariu pro-rata ultima lună (${liquidation.workedDaysInFinalMonth}/${liquidation.finalMonthTotalWorkingDays} zile lucrătoare): ${liquidation.finalMonthSalaryEur.toFixed(2)} EUR`,
+      `- Total de plată la lichidare: ${liquidation.totalSettlementEur.toFixed(2)} EUR`,
+      ``,
+      `Echipamente și accese pentru predare / revocare:`,
+      ...employee.hardware.map((h) => `- ${h.name} (${h.serialNumber})`),
+      `- Sisteme IT (revocare automată la 18:00): ${employee.tools.join(", ")}`,
+      notes.trim() ? `\nNotițe predare: ${notes.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  return [
+    `${policy.companyName.toUpperCase()} | EXIT & LIQUIDATION SUMMARY`,
+    `Employee: ${employee.fullName} (${employee.email})`,
+    `Role / Department: ${employee.role} | ${employee.department}`,
+    `Termination Reason: ${reasonLabelEn}`,
+    `Last Working Day: ${liquidation.lastWorkingDay}`,
+    ``,
+    `Final Settlement Breakdown:`,
+    `- Base Monthly Salary: ${liquidation.monthlySalaryEur.toFixed(2)} EUR`,
+    `- Daily Compensation Rate (salary / ${policy.dailyDivisor}): ${liquidation.dailyRateEur.toFixed(2)} EUR`,
+    `- Accrued Leave YTD: ${liquidation.accruedDaysYtd.toFixed(2)} days`,
+    `- Unused Leave Compensation: ${liquidation.unusedLeaveDays.toFixed(2)} days -> ${liquidation.unusedLeavePayoutEur.toFixed(2)} EUR`,
+    `- Final Month Pro-Rata Salary (${liquidation.workedDaysInFinalMonth}/${liquidation.finalMonthTotalWorkingDays} working days): ${liquidation.finalMonthSalaryEur.toFixed(2)} EUR`,
+    `- Total Gross Settlement: ${liquidation.totalSettlementEur.toFixed(2)} EUR`,
+    ``,
+    `Hardware Return & Access Revocation:`,
+    ...employee.hardware.map((h) => `- ${h.name} (${h.serialNumber})`),
+    `- IT Systems (auto-revoked at 18:00): ${employee.tools.join(", ")}`,
+    notes.trim() ? `\nHandover Notes: ${notes.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/**
+ * Generates an RFC-5545 valid iCalendar (.ics) event for an approved leave request.
+ */
+export function buildLeaveIcsContent(request: LeaveRequest, companyName: string): string {
+  const dtStart = request.startDate.replace(/-/g, "");
+  // DTEND in VALUE=DATE iCalendar is exclusive (day after endDate)
+  const exclusiveEnd = addDaysIso(request.endDate, 1).replace(/-/g, "");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+
+  const escapeIcs = (value: string) =>
+    value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    `PRODID:-//${escapeIcs(companyName)}//HR Autopilot//EN`,
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${request.id}@hr-autopilot.local`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${dtStart}`,
+    `DTEND;VALUE=DATE:${exclusiveEnd}`,
+    `SUMMARY:${escapeIcs(`${request.employeeName} - Out of Office (${request.leaveType})`)}`,
+    `DESCRIPTION:${escapeIcs(`Department: ${request.department}\\nBusiness days: ${request.businessDays}\\nReason: ${request.reason}\\nStatus: ${request.status}`)}`,
+    "TRANSP:OPAQUE",
+    "STATUS:CONFIRMED",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+}
