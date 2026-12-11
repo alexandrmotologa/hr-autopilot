@@ -51,6 +51,15 @@ export interface RateLimitNoticeState extends RateLimitInfo {
   hasCountdown: boolean;
 }
 
+export type AppToastTone = "success" | "info" | "warning" | "error";
+
+export interface AppToast {
+  id: string;
+  tone: AppToastTone;
+  title: string;
+  description?: string;
+}
+
 interface HrContextValue {
   state: HrAppState;
   hydrated: boolean;
@@ -59,12 +68,15 @@ interface HrContextValue {
   serverProviders: string[];
   telegramConfigured: boolean;
   lastRateLimit: RateLimitNoticeState | null;
+  toasts: AppToast[];
   dict: Dictionary;
   settings: AiSettings;
   setLocale: (locale: Locale) => void;
   resetDemo: () => Promise<void>;
   updateSettings: (next: AiSettings, policyPatch?: Partial<CompanyPolicy>) => Promise<void>;
   getAiHeaders: (includeJsonContentType?: boolean) => Record<string, string>;
+  pushToast: (toast: Omit<AppToast, "id">) => void;
+  dismissToast: (id: string) => void;
   notifyRateLimit: (
     limited?: boolean,
     info?: RateLimitInfo,
@@ -123,7 +135,9 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
   const [telegramConfigured, setTelegramConfigured] = useState(false);
   const [webhookConfigured, setWebhookConfigured] = useState(false);
   const [lastRateLimit, setLastRateLimit] = useState<RateLimitNoticeState | null>(null);
+  const [toasts, setToasts] = useState<AppToast[]>([]);
   const rateLimitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const mutationPendingRef = useRef(0);
   const storageModeRef = useRef<"supabase" | "local">("local");
 
@@ -319,6 +333,28 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
       return headers;
     },
     [settings]
+  );
+
+  const dismissToast = useCallback((id: string) => {
+    const existingTimer = toastTimersRef.current.get(id);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (toast: Omit<AppToast, "id">) => {
+      const id = makeId("toast");
+      setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
+      const timer = setTimeout(() => {
+        toastTimersRef.current.delete(id);
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4500);
+      toastTimersRef.current.set(id, timer);
+    },
+    []
   );
 
   const dismissRateLimit = useCallback(() => {
@@ -882,12 +918,15 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
       serverProviders,
       telegramConfigured,
       lastRateLimit,
+      toasts,
       dict,
       settings,
       setLocale,
       resetDemo,
       updateSettings,
       getAiHeaders,
+      pushToast,
+      dismissToast,
       notifyRateLimit,
       dismissRateLimit,
       dispatchOutbox,
@@ -907,12 +946,15 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
       serverProviders,
       telegramConfigured,
       lastRateLimit,
+      toasts,
       dict,
       settings,
       setLocale,
       resetDemo,
       updateSettings,
       getAiHeaders,
+      pushToast,
+      dismissToast,
       notifyRateLimit,
       dismissRateLimit,
       dispatchOutbox,

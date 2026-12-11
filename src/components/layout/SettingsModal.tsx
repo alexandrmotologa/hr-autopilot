@@ -11,7 +11,7 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({ open, onClose }: SettingsModalProps) {
-  const { dict, settings, state, updateSettings } = useHr();
+  const { dict, settings, state, updateSettings, pushToast } = useHr();
 
   const [provider, setProvider] = useState<AiProviderChoice>(settings.provider);
   const [apiKey, setApiKey] = useState(settings.apiKey);
@@ -24,9 +24,9 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
   if (!open) return null;
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettings(
+    await updateSettings(
       {
         provider,
         apiKey: apiKey.trim(),
@@ -41,6 +41,10 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
         ),
       }
     );
+    pushToast({
+      tone: "success",
+      title: dict.feedback.settingsSaved,
+    });
     onClose();
   };
 

@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  consumeScopedRateLimit,
+  getClientIpFromRequest,
+  hashClientIp,
+} from "@/lib/ai/rate-limit";
+import {
   applySupabaseMutation,
+  doesSupabaseWorkspaceExist,
   isSupabaseConfigured,
   loadSupabaseWorkspace,
   sanitizeWorkspaceId,
@@ -81,13 +87,71 @@ const PostSchema = z.object({
   action: ActionSchema,
 });
 
+const NEW_WS_PER_IP_DAILY_MAX = 4;
+const NEW_WS_GLOBAL_DAILY_MAX = 40;
+const WS_WRITE_2M_MAX = 60;
+const WS_WRITE_DAILY_MAX = 400;
+
+async function ensureNewWorkspaceAllowed(
+  ws: string,
+  ipHash: string
+): Promise<{ allowed: true } | { allowed: false; reason: string; resetSeconds: number }> {
+  if (ws === "default") return { allowed: true };
+  const exists = await doesSupabaseWorkspaceExist(ws);
+  if (exists) return { allowed: true };
+
+  const ipLimit = await consumeScopedRateLimit({
+    key: `ws_new:${ipHash}`,
+    burstMax: NEW_WS_PER_IP_DAILY_MAX,
+    dailyMax: NEW_WS_PER_IP_DAILY_MAX,
+  });
+  if (!ipLimit.allowed) {
+    return {
+      allowed: false,
+      reason: "New sandbox workspace limit reached for today",
+      resetSeconds: ipLimit.resetSeconds,
+    };
+  }
+
+  const globalLimit = await consumeScopedRateLimit({
+    key: "ws_new:__global__",
+    burstMax: NEW_WS_GLOBAL_DAILY_MAX,
+    dailyMax: NEW_WS_GLOBAL_DAILY_MAX,
+  });
+  if (!globalLimit.allowed) {
+    return {
+      allowed: false,
+      reason: "Global sandbox creation limit reached for today",
+      resetSeconds: globalLimit.resetSeconds,
+    };
+  }
+
+  return { allowed: true };
+}
+
 export async function GET(req: NextRequest) {
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ storageMode: "local", state: null });
   }
 
   try {
-    const ws = sanitizeWorkspaceId(req.nextUrl.searchParams.get("ws"));
+    const rawWs =
+      req.nextUrl.searchParams.get("ws") ?? req.nextUrl.searchParams.get("workspaceId");
+    const ws = sanitizeWorkspaceId(rawWs);
+    const ipHash = hashClientIp(getClientIpFromRequest(req));
+    const check = await ensureNewWorkspaceAllowed(ws, ipHash);
+    if (!check.allowed) {
+      return NextResponse.json(
+        {
+          storageMode: "local",
+          state: null,
+          error: check.reason,
+          resetSeconds: check.resetSeconds,
+        },
+        { status: 429 }
+      );
+    }
+
     const state = await loadSupabaseWorkspace(ws);
     return NextResponse.json({ storageMode: "supabase", workspaceId: ws, state });
   } catch (err) {
@@ -105,6 +169,22 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const ipHash = hashClientIp(getClientIpFromRequest(req));
+    const writeRate = await consumeScopedRateLimit({
+      key: `ws_write:${ipHash}`,
+      burstMax: WS_WRITE_2M_MAX,
+      dailyMax: WS_WRITE_DAILY_MAX,
+    });
+    if (!writeRate.allowed) {
+      return NextResponse.json(
+        {
+          error: "Workspace mutation rate limit exceeded",
+          resetSeconds: writeRate.resetSeconds,
+        },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const parsed = PostSchema.safeParse(body);
     if (!parsed.success) {
@@ -115,6 +195,14 @@ export async function POST(req: NextRequest) {
     }
 
     const ws = sanitizeWorkspaceId(parsed.data.workspaceId);
+    const check = await ensureNewWorkspaceAllowed(ws, ipHash);
+    if (!check.allowed) {
+      return NextResponse.json(
+        { error: check.reason, resetSeconds: check.resetSeconds },
+        { status: 429 }
+      );
+    }
+
     const state = await applySupabaseMutation(
       ws,
       parsed.data.action as WorkspaceMutationAction

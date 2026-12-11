@@ -401,6 +401,15 @@ export async function seedSupabaseWorkspace(
   return seed;
 }
 
+export async function doesSupabaseWorkspaceExist(workspaceId: string): Promise<boolean> {
+  const ws = sanitizeWorkspaceId(workspaceId);
+  const encodedWs = encodeURIComponent(ws);
+  const rows = await sbFetch<Array<{ id: string }>>(
+    `hr_autopilot_workspaces?id=eq.${encodedWs}&select=id&limit=1`
+  );
+  return Array.isArray(rows) && rows.length > 0;
+}
+
 export async function loadSupabaseWorkspace(workspaceId = "default"): Promise<HrAppState> {
   const ws = sanitizeWorkspaceId(workspaceId);
   const encodedWs = encodeURIComponent(ws);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, ShieldAlert, Sparkles } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldAlert, Sparkles } from "lucide-react";
 import { calculateLiquidation } from "@/lib/domain/liquidation";
 import {
   buildOffboardingTasks,
@@ -10,11 +10,12 @@ import {
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { useHr } from "@/lib/storage/store";
 import { AiNoticeReason, TerminationReason } from "@/lib/storage/types";
+import { ActionLoader } from "@/components/shared/ActionLoader";
 import { HitlBadge } from "@/components/shared/HitlBadge";
 import { PrintableDoc } from "@/components/shared/PrintableDoc";
 
 export default function OffboardingPage() {
-  const { state, dict, getAiHeaders, notifyRateLimit, finalizeOffboarding } = useHr();
+  const { state, dict, getAiHeaders, notifyRateLimit, finalizeOffboarding, pushToast } = useHr();
 
   const eligibleEmployees = useMemo(
     () => state.employees.filter((e) => e.status === "active" || e.status === "onboarding"),
@@ -35,6 +36,7 @@ export default function OffboardingPage() {
       : "Active pipeline accounts handed over to Igor Sava (Head of Sales).");
   const [aiDraftNote, setAiDraftNote] = useState<string | null>(null);
   const [drafting, setDrafting] = useState(false);
+  const [finalizing, setFinalizing] = useState(false);
   const [humanChecked, setHumanChecked] = useState<Record<string, boolean>>({});
   const [finalizedEmpName, setFinalizedEmpName] = useState<string | null>(null);
 
@@ -118,6 +120,11 @@ export default function OffboardingPage() {
           ? json.handoverChecklistSummaryRo
           : json.handoverChecklistSummaryEn;
       if (summary) setAiDraftNote(summary);
+      pushToast({
+        tone: "success",
+        title: dict.feedback.offboardingDraftSuccess,
+        description: `${selectedEmployee.fullName} · ${liquidation.totalSettlementEur.toFixed(2)} EUR`,
+      });
     } finally {
       setDrafting(false);
     }
@@ -125,17 +132,28 @@ export default function OffboardingPage() {
 
   const handleFinalize = async () => {
     if (!selectedEmployee || !liquidation || !allHumanTasksConfirmed) return;
-    const finalizedName = selectedEmployee.fullName;
-    await finalizeOffboarding({
-      employee: selectedEmployee,
-      reason,
-      lastWorkingDay,
-      liquidation,
-      finalizedBy: approverName,
-    });
-    setFinalizedEmpName(finalizedName);
-    setHumanChecked({});
-    setAiDraftNote(null);
+    setFinalizing(true);
+    try {
+      const finalizedName = selectedEmployee.fullName;
+      const totalSettlement = liquidation.totalSettlementEur.toFixed(2);
+      await finalizeOffboarding({
+        employee: selectedEmployee,
+        reason,
+        lastWorkingDay,
+        liquidation,
+        finalizedBy: approverName,
+      });
+      setFinalizedEmpName(finalizedName);
+      setHumanChecked({});
+      setAiDraftNote(null);
+      pushToast({
+        tone: "success",
+        title: dict.feedback.offboardingFinalizedSuccess,
+        description: `${finalizedName} · ${totalSettlement} EUR`,
+      });
+    } finally {
+      setFinalizing(false);
+    }
   };
 
   return (
@@ -256,15 +274,27 @@ export default function OffboardingPage() {
                   type="button"
                   disabled={drafting}
                   onClick={handleGenerateDraft}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#0F172A] hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap shrink-0"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
+                  {drafting ? (
+                    <Loader2 className="h-3.5 w-3.5 text-[#2563EB] animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
+                  )}
                   <span>
                     {drafting
                       ? dict.offboarding.generatingBtn
                       : dict.offboarding.generateDraftBtn}
                   </span>
                 </button>
+
+                {drafting && (
+                  <ActionLoader
+                    title={dict.feedback.offboardingDraftTitle}
+                    subtitle={selectedEmployee.fullName}
+                    steps={dict.feedback.offboardingDraftSteps}
+                  />
+                )}
               </div>
             </section>
 
@@ -395,11 +425,14 @@ export default function OffboardingPage() {
                 </div>
                 <button
                   type="button"
-                  disabled={!allHumanTasksConfirmed}
+                  disabled={!allHumanTasksConfirmed || finalizing}
                   onClick={handleFinalize}
-                  className="w-full rounded-lg bg-[#E11D48] px-4 py-2.5 text-sm font-medium text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.98] whitespace-nowrap shrink-0"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#E11D48] px-4 py-2.5 text-sm font-medium text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.98] whitespace-nowrap shrink-0"
                 >
-                  {dict.offboarding.finalizeBtn}
+                  {finalizing && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>
+                    {finalizing ? dict.feedback.savingLabel : dict.offboarding.finalizeBtn}
+                  </span>
                 </button>
               </div>
             </section>

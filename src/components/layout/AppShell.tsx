@@ -7,7 +7,10 @@ import {
   AlertTriangle,
   BookOpen,
   CalendarClock,
+  CheckCircle2,
+  Info,
   LayoutDashboard,
+  Loader2,
   Menu,
   MessageCircleQuestion,
   RotateCcw,
@@ -16,6 +19,7 @@ import {
   UserMinus,
   Users,
   X,
+  XCircle,
 } from "lucide-react";
 import { useHr } from "@/lib/storage/store";
 import { SettingsModal } from "./SettingsModal";
@@ -31,15 +35,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     storageMode,
     serverProviders,
     lastRateLimit,
+    toasts,
     setLocale,
     resetDemo,
+    pushToast,
+    dismissToast,
     dismissRateLimit,
   } = useHr();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [resetToast, setResetToast] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const isRateLimited = Boolean(lastRateLimit);
@@ -66,9 +73,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     : 0;
 
   const handleReset = async () => {
-    await resetDemo();
-    setResetToast(true);
-    setTimeout(() => setResetToast(false), 2500);
+    if (resetting) return;
+    setResetting(true);
+    try {
+      await resetDemo();
+      pushToast({
+        tone: "success",
+        title: dict.feedback.resetSuccess,
+      });
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const handleLocaleChange = (nextLocale: "en" | "ro") => {
+    if (state.locale === nextLocale) return;
+    setLocale(nextLocale);
+    pushToast({
+      tone: "info",
+      title:
+        nextLocale === "ro"
+          ? dict.feedback.localeSwitchedRo
+          : dict.feedback.localeSwitchedEn,
+    });
   };
 
   return (
@@ -126,12 +153,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Right Controls */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {resetToast && (
-              <span className="hidden md:inline-flex rounded-full border border-emerald-200 bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-medium text-[#047857] whitespace-nowrap shrink-0">
-                {dict.header.resetDone}
-              </span>
-            )}
-
             {/* EN | RO Segmented Switch */}
             <div
               role="group"
@@ -140,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <button
                 type="button"
-                onClick={() => setLocale("en")}
+                onClick={() => handleLocaleChange("en")}
                 className={`rounded-md px-2 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   state.locale === "en"
                     ? "bg-white text-[#0F172A] shadow-xs"
@@ -151,7 +172,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               <button
                 type="button"
-                onClick={() => setLocale("ro")}
+                onClick={() => handleLocaleChange("ro")}
                 className={`rounded-md px-2 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   state.locale === "ro"
                     ? "bg-white text-[#0F172A] shadow-xs"
@@ -192,12 +213,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
+              disabled={resetting}
               onClick={handleReset}
               aria-label={dict.header.resetDemo}
               title={dict.header.resetDemo}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 active:scale-[0.98] whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 disabled:opacity-60 active:scale-[0.98] whitespace-nowrap shrink-0"
             >
-              <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+              {resetting ? (
+                <Loader2 className="h-3.5 w-3.5 text-[#2563EB] animate-spin shrink-0" />
+              ) : (
+                <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+              )}
               <span className="hidden lg:inline">{dict.header.resetDemo}</span>
             </button>
 
@@ -292,10 +318,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               <button
                 type="button"
+                disabled={resetting}
                 onClick={handleReset}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] disabled:opacity-60"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                {resetting ? (
+                  <Loader2 className="h-3.5 w-3.5 text-[#2563EB] animate-spin" />
+                ) : (
+                  <RotateCcw className="h-3.5 w-3.5" />
+                )}
                 <span>{dict.header.resetDemo}</span>
               </button>
             </div>
@@ -307,51 +338,99 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      {isRateLimited && lastRateLimit && (
+      {(toasts.length > 0 || (isRateLimited && lastRateLimit)) && (
         <div
-          role="status"
           aria-live="polite"
-          className="no-print fixed bottom-4 right-4 z-[60] flex w-[calc(100vw-2rem)] max-w-sm items-start gap-3 rounded-xl border border-amber-300 bg-white p-4 shadow-lg"
+          className="no-print pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 text-[#B45309] shrink-0" />
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-xs font-semibold text-[#0F172A]">
-              {lastRateLimit.noticeReason === "rate_limit_daily"
-                ? dict.header.rateLimitTitleDaily
-                : lastRateLimit.noticeReason === "provider_quota"
-                  ? dict.header.providerQuotaTitle
-                  : lastRateLimit.noticeReason === "provider_auth"
-                    ? dict.header.providerAuthTitle
-                    : lastRateLimit.noticeReason === "provider_unavailable"
-                      ? dict.header.providerUnavailableTitle
-                      : dict.header.rateLimitTitle2m}
-            </p>
-            <p className="text-xs text-[#475569]">
-              {lastRateLimit.noticeReason === "provider_quota" ? (
-                dict.header.providerQuotaBody
-              ) : lastRateLimit.noticeReason === "provider_auth" ? (
-                dict.header.providerAuthBody
-              ) : lastRateLimit.noticeReason === "provider_unavailable" ? (
-                dict.header.providerUnavailableBody
-              ) : (
-                <>
-                  {dict.header.rateLimitBody}{" "}
-                  <span className="font-mono-tabular font-semibold text-[#B45309]">
-                    {cooldownRemainingSec}s
-                  </span>
-                  .
-                </>
-              )}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={dismissRateLimit}
-            aria-label={dict.header.rateLimitDismiss}
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {toasts.map((toast) => {
+            const borderClass =
+              toast.tone === "success"
+                ? "border-emerald-200"
+                : toast.tone === "warning"
+                  ? "border-amber-300"
+                  : toast.tone === "error"
+                    ? "border-rose-200"
+                    : "border-blue-200";
+            return (
+              <div
+                key={toast.id}
+                role="status"
+                className={`hr-toast-enter pointer-events-auto flex items-start gap-3 rounded-xl border ${borderClass} bg-white p-3.5 shadow-lg`}
+              >
+                {toast.tone === "success" ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 text-[#047857] shrink-0" />
+                ) : toast.tone === "warning" ? (
+                  <AlertTriangle className="mt-0.5 h-4 w-4 text-[#B45309] shrink-0" />
+                ) : toast.tone === "error" ? (
+                  <XCircle className="mt-0.5 h-4 w-4 text-[#BE123C] shrink-0" />
+                ) : (
+                  <Info className="mt-0.5 h-4 w-4 text-[#2563EB] shrink-0" />
+                )}
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="text-xs font-semibold text-[#0F172A]">{toast.title}</p>
+                  {toast.description && (
+                    <p className="text-xs text-[#475569]">{toast.description}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismissToast(toast.id)}
+                  aria-label={dict.feedback.dismissToast}
+                  className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            );
+          })}
+
+          {isRateLimited && lastRateLimit && (
+            <div
+              role="status"
+              className="hr-toast-enter pointer-events-auto flex items-start gap-3 rounded-xl border border-amber-300 bg-white p-4 shadow-lg"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 text-[#B45309] shrink-0" />
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="text-xs font-semibold text-[#0F172A]">
+                  {lastRateLimit.noticeReason === "rate_limit_daily"
+                    ? dict.header.rateLimitTitleDaily
+                    : lastRateLimit.noticeReason === "provider_quota"
+                      ? dict.header.providerQuotaTitle
+                      : lastRateLimit.noticeReason === "provider_auth"
+                        ? dict.header.providerAuthTitle
+                        : lastRateLimit.noticeReason === "provider_unavailable"
+                          ? dict.header.providerUnavailableTitle
+                          : dict.header.rateLimitTitle2m}
+                </p>
+                <p className="text-xs text-[#475569]">
+                  {lastRateLimit.noticeReason === "provider_quota" ? (
+                    dict.header.providerQuotaBody
+                  ) : lastRateLimit.noticeReason === "provider_auth" ? (
+                    dict.header.providerAuthBody
+                  ) : lastRateLimit.noticeReason === "provider_unavailable" ? (
+                    dict.header.providerUnavailableBody
+                  ) : (
+                    <>
+                      {dict.header.rateLimitBody}{" "}
+                      <span className="font-mono-tabular font-semibold text-[#B45309]">
+                        {cooldownRemainingSec}s
+                      </span>
+                      .
+                    </>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={dismissRateLimit}
+                aria-label={dict.header.rateLimitDismiss}
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
       )}
 

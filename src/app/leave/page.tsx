@@ -6,6 +6,7 @@ import {
   Calendar as CalendarIcon,
   CheckCircle2,
   Download,
+  Loader2,
   Send,
   Sparkles,
   User,
@@ -25,6 +26,7 @@ import {
   ParsedLeaveInput,
 } from "@/lib/storage/types";
 import { downloadTextFile } from "@/lib/utils/download";
+import { ActionLoader } from "@/components/shared/ActionLoader";
 import { HitlBadge } from "@/components/shared/HitlBadge";
 
 const TIMELINE_START = "2026-08-01";
@@ -37,7 +39,8 @@ function dayOffsetInAugSep(iso: string): number {
 }
 
 export default function LeavePage() {
-  const { state, dict, getAiHeaders, notifyRateLimit, submitLeave, decideLeave } = useHr();
+  const { state, dict, getAiHeaders, notifyRateLimit, submitLeave, decideLeave, pushToast } =
+    useHr();
 
   const activeEmployees = useMemo(
     () => state.employees.filter((e) => e.status === "active" || e.status === "onboarding"),
@@ -48,6 +51,8 @@ export default function LeavePage() {
   const [selectedEmpId, setSelectedEmpId] = useState("emp-3"); // Vladislav Rusu
   const [rawInput, setRawInput] = useState(LEAVE_PRESETS[0].rawTextEn);
   const [checking, setChecking] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
   const [parsedInput, setParsedInput] = useState<ParsedLeaveInput | null>(null);
   const [evaluation, setEvaluation] = useState<LeaveEvaluationResult | null>(null);
   const [queueFilter, setQueueFilter] = useState<"all" | "pending">("all");
@@ -78,7 +83,9 @@ export default function LeavePage() {
       };
       notifyRateLimit(json.rateLimited, json.rateLimitInfo, json.noticeReason);
       if (!res.ok || !json.data) {
-        setErrorMsg(json.error ?? "Failed to parse leave request.");
+        const msg = json.error ?? "Failed to parse leave request.";
+        setErrorMsg(msg);
+        pushToast({ tone: "error", title: msg });
         return;
       }
 
@@ -93,8 +100,18 @@ export default function LeavePage() {
         policy: state.policy,
       });
       setEvaluation(evalRes);
+      pushToast({
+        tone: evalRes.verdict === "AUTO_ELIGIBLE" ? "success" : "warning",
+        title:
+          evalRes.verdict === "AUTO_ELIGIBLE"
+            ? dict.feedback.leaveCheckedAuto
+            : dict.feedback.leaveCheckedReview,
+        description: `${json.data.startDate} .. ${json.data.endDate} · ${evalRes.coveragePercent}%`,
+      });
     } catch {
-      setErrorMsg("Network error while evaluating leave request.");
+      const msg = "Network error while evaluating leave request.";
+      setErrorMsg(msg);
+      pushToast({ tone: "error", title: msg });
     } finally {
       setChecking(false);
     }
@@ -119,45 +136,65 @@ export default function LeavePage() {
       policy: state.policy,
     });
     setEvaluation(evalRes);
+    pushToast({
+      tone: "info",
+      title: dict.feedback.leaveAltApplied,
+      description: `${startDate} .. ${endDate} · ${evalRes.coveragePercent}%`,
+    });
   };
 
   const handleSubmitToQueue = async () => {
     if (!selectedEmployee || !parsedInput || !evaluation) return;
-    const isSlash = rawInput.trim().startsWith("/");
-    const req: LeaveRequest = {
-      id: `lv-${Date.now().toString(36)}`,
-      employeeId: selectedEmployee.id,
-      employeeName: selectedEmployee.fullName,
-      department: selectedEmployee.department,
-      leaveType: parsedInput.leaveType,
-      startDate: parsedInput.startDate,
-      endDate: parsedInput.endDate,
-      businessDays: evaluation.businessDays,
-      reason: parsedInput.reason,
-      submittedVia: isSlash
-        ? "slash_command"
-        : mode === "employee"
-          ? "employee_self_service"
-          : "manager_console",
-      status: "pending",
-      verdict: evaluation.verdict,
-      balanceBefore: evaluation.balanceBefore,
-      balanceAfter: evaluation.balanceAfter,
-      overlapCount: evaluation.overlapCount,
-      overlappingEmployeeNames: evaluation.overlappingEmployeeNames,
-      coveragePercent: evaluation.coveragePercent,
-      suggestedDates: evaluation.suggestedDates,
-      createdAt: new Date().toISOString(),
-    };
+    setSubmitting(true);
+    try {
+      const isSlash = rawInput.trim().startsWith("/");
+      const req: LeaveRequest = {
+        id: `lv-${Date.now().toString(36)}`,
+        employeeId: selectedEmployee.id,
+        employeeName: selectedEmployee.fullName,
+        department: selectedEmployee.department,
+        leaveType: parsedInput.leaveType,
+        startDate: parsedInput.startDate,
+        endDate: parsedInput.endDate,
+        businessDays: evaluation.businessDays,
+        reason: parsedInput.reason,
+        submittedVia: isSlash
+          ? "slash_command"
+          : mode === "employee"
+            ? "employee_self_service"
+            : "manager_console",
+        status: "pending",
+        verdict: evaluation.verdict,
+        balanceBefore: evaluation.balanceBefore,
+        balanceAfter: evaluation.balanceAfter,
+        overlapCount: evaluation.overlapCount,
+        overlappingEmployeeNames: evaluation.overlappingEmployeeNames,
+        coveragePercent: evaluation.coveragePercent,
+        suggestedDates: evaluation.suggestedDates,
+        createdAt: new Date().toISOString(),
+      };
 
-    await submitLeave(req);
-    setSubmittedNotice(true);
+      await submitLeave(req);
+      setSubmittedNotice(true);
+      pushToast({
+        tone: "success",
+        title: dict.feedback.leaveSubmittedSuccess,
+        description: `${selectedEmployee.fullName} · ${req.startDate} .. ${req.endDate}`,
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleDownloadIcs = (req: LeaveRequest) => {
     const ics = buildLeaveIcsContent(req, state.policy.companyName);
     const slug = req.employeeName.toLowerCase().replace(/\s+/g, "-");
     downloadTextFile(`leave-${slug}-${req.startDate}.ics`, ics, "text/calendar;charset=utf-8");
+    pushToast({
+      tone: "success",
+      title: dict.feedback.icsDownloadedSuccess,
+      description: `${req.employeeName} (${req.startDate})`,
+    });
   };
 
   const filteredQueue = useMemo(() => {
@@ -276,12 +313,18 @@ export default function LeavePage() {
                   key={preset.id}
                   type="button"
                   onClick={() => {
+                    const label = state.locale === "ro" ? preset.labelRo : preset.labelEn;
                     setSelectedEmpId(preset.employeeId);
                     setRawInput(
                       state.locale === "ro" ? preset.rawTextRo : preset.rawTextEn
                     );
                     setEvaluation(null);
                     setSubmittedNotice(false);
+                    pushToast({
+                      tone: "info",
+                      title: dict.feedback.leavePresetLoaded,
+                      description: label,
+                    });
                   }}
                   className={`rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 ${
                     preset.kind === "conflict"
@@ -325,7 +368,11 @@ export default function LeavePage() {
               onClick={handleCheck}
               className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 active:scale-[0.98] whitespace-nowrap shrink-0"
             >
-              <Sparkles className="h-4 w-4" />
+              {checking ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
               <span>{checking ? dict.leave.checkingBtn : dict.leave.checkBtn}</span>
             </button>
           </div>
@@ -363,7 +410,12 @@ export default function LeavePage() {
             )}
           </div>
 
-          {!evaluation || !parsedInput ? (
+          {checking ? (
+            <ActionLoader
+              title={dict.feedback.leaveCheckTitle}
+              steps={dict.feedback.leaveCheckSteps}
+            />
+          ) : !evaluation || !parsedInput ? (
             <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-sm text-[#475569]">
               {dict.leave.inputPlaceholder}
             </div>
@@ -459,11 +511,18 @@ export default function LeavePage() {
               ) : (
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={handleSubmitToQueue}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 active:scale-[0.98] whitespace-nowrap shrink-0"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60 active:scale-[0.98] whitespace-nowrap shrink-0"
                 >
-                  <Send className="h-4 w-4" />
-                  <span>{dict.leave.submitRequestBtn}</span>
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  <span>
+                    {submitting ? dict.feedback.savingLabel : dict.leave.submitRequestBtn}
+                  </span>
                 </button>
               )}
             </div>
@@ -739,35 +798,60 @@ export default function LeavePage() {
                           <>
                             <button
                               type="button"
-                              onClick={() =>
-                                decideLeave({
-                                  requestId: req.id,
-                                  decision: "approved",
-                                  decidedBy: managerLabel,
-                                })
-                              }
-                              className="rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 active:scale-[0.98] whitespace-nowrap shrink-0"
+                              disabled={decidingId === req.id}
+                              onClick={async () => {
+                                setDecidingId(req.id);
+                                try {
+                                  await decideLeave({
+                                    requestId: req.id,
+                                    decision: "approved",
+                                    decidedBy: managerLabel,
+                                  });
+                                  pushToast({
+                                    tone: "success",
+                                    title: dict.feedback.leaveApprovedSuccess,
+                                    description: `${req.employeeName} · ${req.startDate} .. ${req.endDate}`,
+                                  });
+                                } finally {
+                                  setDecidingId(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-60 active:scale-[0.98] whitespace-nowrap shrink-0"
                             >
-                              {dict.leave.approveBtn}
+                              {decidingId === req.id && (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              )}
+                              <span>{dict.leave.approveBtn}</span>
                             </button>
                             <button
                               type="button"
-                              onClick={() =>
-                                decideLeave({
-                                  requestId: req.id,
-                                  decision: "rejected",
-                                  decidedBy: managerLabel,
-                                  decisionNote:
-                                    state.locale === "ro"
-                                      ? altSuggestion
-                                        ? `Alternativă propusă: ${altSuggestion.startDate} - ${altSuggestion.endDate} (acoperire ${altSuggestion.coveragePercent}%)`
-                                        : "Respins din cauza suprapunerii din departament."
-                                      : altSuggestion
-                                        ? `Suggested alternative: ${altSuggestion.startDate} - ${altSuggestion.endDate} (${altSuggestion.coveragePercent}% coverage)`
-                                        : "Declined due to team coverage conflict.",
-                                })
-                              }
-                              className="rounded-lg border border-rose-200 bg-[#FFF1F2] px-3 py-1.5 text-xs font-medium text-[#BE123C] hover:bg-rose-100 active:scale-[0.98] whitespace-nowrap shrink-0"
+                              disabled={decidingId === req.id}
+                              onClick={async () => {
+                                setDecidingId(req.id);
+                                try {
+                                  await decideLeave({
+                                    requestId: req.id,
+                                    decision: "rejected",
+                                    decidedBy: managerLabel,
+                                    decisionNote:
+                                      state.locale === "ro"
+                                        ? altSuggestion
+                                          ? `Alternativă propusă: ${altSuggestion.startDate} - ${altSuggestion.endDate} (acoperire ${altSuggestion.coveragePercent}%)`
+                                          : "Respins din cauza suprapunerii din departament."
+                                        : altSuggestion
+                                          ? `Suggested alternative: ${altSuggestion.startDate} - ${altSuggestion.endDate} (${altSuggestion.coveragePercent}% coverage)`
+                                          : "Declined due to team coverage conflict.",
+                                  });
+                                  pushToast({
+                                    tone: "info",
+                                    title: dict.feedback.leaveRejectedSuccess,
+                                    description: req.employeeName,
+                                  });
+                                } finally {
+                                  setDecidingId(null);
+                                }
+                              }}
+                              className="rounded-lg border border-rose-200 bg-[#FFF1F2] px-3 py-1.5 text-xs font-medium text-[#BE123C] hover:bg-rose-100 disabled:opacity-60 active:scale-[0.98] whitespace-nowrap shrink-0"
                             >
                               {altSuggestion
                                 ? dict.leave.rejectWithSuggestionBtn

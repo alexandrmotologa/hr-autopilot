@@ -8,7 +8,7 @@ import { HitlBadge } from "@/components/shared/HitlBadge";
 import { AuditOutboxPanels } from "@/components/shared/AuditOutbox";
 
 export default function CommandCenterPage() {
-  const { state, dict, completeMilestone } = useHr();
+  const { state, dict, completeMilestone, pushToast } = useHr();
 
   const activeHeadcount = state.employees.filter(
     (e) => e.status === "active" || e.status === "onboarding"
@@ -249,7 +249,16 @@ export default function CommandCenterPage() {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => completeMilestone(emp.id, ms.id)}
+                          onClick={() => {
+                            completeMilestone(emp.id, ms.id);
+                            pushToast({
+                              tone: "success",
+                              title: dict.feedback.milestoneCompleted,
+                              description: `${emp.fullName} · ${
+                                state.locale === "ro" ? ms.titleRo : ms.titleEn
+                              }`,
+                            });
+                          }}
                           className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 active:scale-[0.98] whitespace-nowrap shrink-0"
                         >
                           <Clock className="h-3 w-3 text-[#2563EB]" />

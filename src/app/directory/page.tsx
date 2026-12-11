@@ -1,16 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, Pencil, Plus, Search, X } from "lucide-react";
+import { CheckCircle2, Loader2, Pencil, Plus, Search, X } from "lucide-react";
 import { useHr } from "@/lib/storage/store";
 import { Department, Employee, EmployeeStatus, HardwareAsset } from "@/lib/storage/types";
 
 export default function DirectoryPage() {
-  const { state, dict, updateEmployee } = useHr();
+  const { state, dict, updateEmployee, pushToast } = useHr();
   const [query, setQuery] = useState("");
   const [deptFilter, setDeptFilter] = useState<"all" | Department>("all");
   const [editing, setEditing] = useState<Employee | null>(null);
   const [newHardwareName, setNewHardwareName] = useState("");
+  const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
   const filteredEmployees = useMemo(() => {
@@ -68,14 +69,25 @@ export default function DirectoryPage() {
 
   const handleSaveEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
-    await updateEmployee({
-      employee: editing,
-      updatedBy: "Operations Manager",
-    });
-    setEditing(null);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 3000);
+    if (!editing || saving) return;
+    setSaving(true);
+    try {
+      const updatedName = editing.fullName;
+      await updateEmployee({
+        employee: editing,
+        updatedBy: "Operations Manager",
+      });
+      setEditing(null);
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 3000);
+      pushToast({
+        tone: "success",
+        title: dict.feedback.directoryUpdatedSuccess,
+        description: updatedName,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAddHardware = () => {
@@ -479,9 +491,11 @@ export default function DirectoryPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap shrink-0"
                 >
-                  {dict.directory.saveEmployeeBtn}
+                  {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>{saving ? dict.feedback.savingLabel : dict.directory.saveEmployeeBtn}</span>
                 </button>
               </div>
             </form>

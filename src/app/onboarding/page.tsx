@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CheckCircle2, FileText, ListChecks, Sparkles, Upload } from "lucide-react";
+import { CheckCircle2, FileText, ListChecks, Loader2, Sparkles, Upload } from "lucide-react";
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { CANDIDATE_PRESETS } from "@/lib/data/seed";
 import { formatContractTypeLabel, formatEngineLabel } from "@/lib/i18n/labels";
@@ -20,14 +20,16 @@ import {
   Employee,
   ParsedCandidate,
 } from "@/lib/storage/types";
+import { ActionLoader } from "@/components/shared/ActionLoader";
 import { HitlBadge } from "@/components/shared/HitlBadge";
 import { PrintableDoc } from "@/components/shared/PrintableDoc";
 
 export default function OnboardingPage() {
-  const { state, dict, getAiHeaders, notifyRateLimit, approveOnboarding } = useHr();
+  const { state, dict, getAiHeaders, notifyRateLimit, approveOnboarding, pushToast } = useHr();
 
   const [rawText, setRawText] = useState(CANDIDATE_PRESETS[0].rawText);
   const [parsing, setParsing] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [uploadingFileName, setUploadingFileName] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [engineUsed, setEngineUsed] = useState<string>("deterministic-fallback");
@@ -56,6 +58,7 @@ export default function OnboardingPage() {
   const handleAnalyze = async () => {
     if (rawText.trim().length < 5) return;
     setParsing(true);
+    setUploadingFileName(null);
     setErrorMsg(null);
     setApprovedEmployeeId(null);
 
@@ -75,11 +78,14 @@ export default function OnboardingPage() {
       };
       notifyRateLimit(json.rateLimited, json.rateLimitInfo, json.noticeReason);
       if (!res.ok || !json.data) {
-        setErrorMsg(json.error ?? "Failed to analyze candidate.");
+        const msg = json.error ?? "Failed to analyze candidate.";
+        setErrorMsg(msg);
+        pushToast({ tone: "error", title: msg });
         return;
       }
       setCandidate(json.data);
-      setEngineUsed(json.engine ?? "deterministic-fallback");
+      const nextEngine = json.engine ?? "deterministic-fallback";
+      setEngineUsed(nextEngine);
 
       const tasks = buildOnboardingTasks(json.data);
       const initialChecks: Record<string, boolean> = {};
@@ -87,8 +93,15 @@ export default function OnboardingPage() {
         initialChecks[t.id] = t.completed;
       }
       setTaskChecked(initialChecks);
+      pushToast({
+        tone: "success",
+        title: dict.feedback.cvAnalyzedSuccess,
+        description: `${json.data.fullName} · ${json.data.role}`,
+      });
     } catch {
-      setErrorMsg("Network error while analyzing candidate.");
+      const msg = "Network error while analyzing candidate.";
+      setErrorMsg(msg);
+      pushToast({ tone: "error", title: msg });
     } finally {
       setParsing(false);
     }
@@ -123,7 +136,9 @@ export default function OnboardingPage() {
         setRawText(json.extractedText);
       }
       if (!res.ok || !json.data) {
-        setErrorMsg(json.error ?? "Failed to parse uploaded CV file.");
+        const msg = json.error ?? "Failed to parse uploaded CV file.";
+        setErrorMsg(msg);
+        pushToast({ tone: "error", title: msg });
         return;
       }
       setCandidate(json.data);
@@ -135,8 +150,15 @@ export default function OnboardingPage() {
         initialChecks[t.id] = t.completed;
       }
       setTaskChecked(initialChecks);
+      pushToast({
+        tone: "success",
+        title: dict.feedback.cvUploadedSuccess,
+        description: `${file.name} · ${json.data.fullName}`,
+      });
     } catch {
-      setErrorMsg("Network error while uploading CV file.");
+      const msg = "Network error while uploading CV file.";
+      setErrorMsg(msg);
+      pushToast({ tone: "error", title: msg });
     } finally {
       setParsing(false);
     }
@@ -211,12 +233,22 @@ export default function OnboardingPage() {
       probationMilestones: probation.milestones,
     };
 
-    await approveOnboarding({
-      employee: newEmployee,
-      approvedBy: approverName,
-      aiEngine: engineUsed,
-    });
-    setApprovedEmployeeId(empId);
+    setApproving(true);
+    try {
+      await approveOnboarding({
+        employee: newEmployee,
+        approvedBy: approverName,
+        aiEngine: engineUsed,
+      });
+      setApprovedEmployeeId(empId);
+      pushToast({
+        tone: "success",
+        title: dict.feedback.offerApprovedSuccess,
+        description: `${candidate.fullName} · ${candidate.department}`,
+      });
+    } finally {
+      setApproving(false);
+    }
   };
 
   return (
@@ -247,8 +279,14 @@ export default function OnboardingPage() {
                 key={preset.id}
                 type="button"
                 onClick={() => {
+                  const label = state.locale === "ro" ? preset.labelRo : preset.labelEn;
                   setRawText(preset.rawText);
                   setApprovedEmployeeId(null);
+                  pushToast({
+                    tone: "info",
+                    title: dict.feedback.presetLoaded,
+                    description: label,
+                  });
                 }}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-100 whitespace-nowrap shrink-0"
               >
@@ -323,12 +361,32 @@ export default function OnboardingPage() {
             onClick={handleAnalyze}
             className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 active:scale-[0.98] whitespace-nowrap shrink-0"
           >
-            <Sparkles className="h-4 w-4" />
+            {parsing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4" />
+            )}
             <span>
               {parsing ? dict.onboarding.analyzingBtn : dict.onboarding.analyzeBtn}
             </span>
           </button>
         </div>
+
+        {parsing && (
+          <ActionLoader
+            title={
+              uploadingFileName
+                ? dict.feedback.cvUploadTitle
+                : dict.feedback.cvTextTitle
+            }
+            subtitle={uploadingFileName ?? undefined}
+            steps={
+              uploadingFileName
+                ? dict.feedback.cvUploadSteps
+                : dict.feedback.cvTextSteps
+            }
+          />
+        )}
       </section>
 
       {/* Step 2 & 3: Review, Offer Letter, IT Tasks & Human Gate */}
@@ -551,10 +609,14 @@ export default function OnboardingPage() {
               ) : (
                 <button
                   type="button"
+                  disabled={approving}
                   onClick={handleApprove}
-                  className="w-full rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 active:scale-[0.98] whitespace-nowrap shrink-0"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60 active:scale-[0.98] whitespace-nowrap shrink-0"
                 >
-                  {dict.onboarding.approveBtn}
+                  {approving && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>
+                    {approving ? dict.feedback.savingLabel : dict.onboarding.approveBtn}
+                  </span>
                 </button>
               )}
             </div>

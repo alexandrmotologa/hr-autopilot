@@ -5,6 +5,7 @@ import { getSupabaseConfig, sbFetch } from "../storage/supabase-server";
 export const AI_RATE_LIMIT_2M_MAX = 5;
 export const AI_RATE_LIMIT_2M_WINDOW_MS = 120_000;
 export const AI_RATE_LIMIT_DAILY_MAX = 25;
+export const AI_RATE_LIMIT_GLOBAL_DAILY_MAX = 120;
 
 export interface RateLimitInfo {
   allowed: boolean;
@@ -49,19 +50,27 @@ export function evaluateRateLimitStep(params: {
   dayKey: string;
   dayCount: number;
   nowMs: number;
+  burstMax?: number;
+  windowMs?: number;
+  dailyMax?: number;
 }): {
   info: RateLimitInfo;
   nextWindowHits: number[];
   nextDayKey: string;
   nextDayCount: number;
 } {
-  const { nowMs } = params;
+  const {
+    nowMs,
+    burstMax = AI_RATE_LIMIT_2M_MAX,
+    windowMs = AI_RATE_LIMIT_2M_WINDOW_MS,
+    dailyMax = AI_RATE_LIMIT_DAILY_MAX,
+  } = params;
   const today = currentDayKey(nowMs);
-  const cutoff = nowMs - AI_RATE_LIMIT_2M_WINDOW_MS;
+  const cutoff = nowMs - windowMs;
   const recentHits = params.windowHits.filter((ts) => ts > cutoff && ts <= nowMs);
   const activeDayCount = params.dayKey === today ? params.dayCount : 0;
 
-  if (activeDayCount >= AI_RATE_LIMIT_DAILY_MAX) {
+  if (activeDayCount >= dailyMax) {
     const tomorrowMs = Date.UTC(
       new Date(nowMs).getUTCFullYear(),
       new Date(nowMs).getUTCMonth(),
@@ -70,7 +79,7 @@ export function evaluateRateLimitStep(params: {
     return {
       info: {
         allowed: false,
-        remaining2m: Math.max(0, AI_RATE_LIMIT_2M_MAX - recentHits.length),
+        remaining2m: Math.max(0, burstMax - recentHits.length),
         remainingDay: 0,
         resetSeconds: Math.max(1, Math.ceil((tomorrowMs - nowMs) / 1000)),
         limitReason: "daily_cap",
@@ -81,14 +90,14 @@ export function evaluateRateLimitStep(params: {
     };
   }
 
-  if (recentHits.length >= AI_RATE_LIMIT_2M_MAX) {
+  if (recentHits.length >= burstMax) {
     const oldest = recentHits[0] ?? nowMs;
-    const resetMs = Math.max(1000, oldest + AI_RATE_LIMIT_2M_WINDOW_MS - nowMs);
+    const resetMs = Math.max(1000, oldest + windowMs - nowMs);
     return {
       info: {
         allowed: false,
         remaining2m: 0,
-        remainingDay: Math.max(0, AI_RATE_LIMIT_DAILY_MAX - activeDayCount),
+        remainingDay: Math.max(0, dailyMax - activeDayCount),
         resetSeconds: Math.ceil(resetMs / 1000),
         limitReason: "2m_burst",
       },
@@ -104,9 +113,9 @@ export function evaluateRateLimitStep(params: {
   return {
     info: {
       allowed: true,
-      remaining2m: Math.max(0, AI_RATE_LIMIT_2M_MAX - nextWindowHits.length),
-      remainingDay: Math.max(0, AI_RATE_LIMIT_DAILY_MAX - nextDayCount),
-      resetSeconds: Math.ceil(AI_RATE_LIMIT_2M_WINDOW_MS / 1000),
+      remaining2m: Math.max(0, burstMax - nextWindowHits.length),
+      remainingDay: Math.max(0, dailyMax - nextDayCount),
+      resetSeconds: Math.ceil(windowMs / 1000),
     },
     nextWindowHits,
     nextDayKey: today,
@@ -122,11 +131,22 @@ interface DbRateRow {
 }
 
 /**
- * Checks and records an AI rate-limit slot for the given client IP hash.
- * Uses Supabase when configured so limits hold across serverless instances, falling back cleanly to memory.
+ * Generic rate-limit consumer backed by Supabase when configured and in-memory fallback otherwise.
  */
-export async function consumeAiRateLimit(ipKey: string, nowMs = Date.now()): Promise<RateLimitInfo> {
-  const key = `ai:${ipKey}`;
+export async function consumeScopedRateLimit(params: {
+  key: string;
+  burstMax?: number;
+  windowMs?: number;
+  dailyMax?: number;
+  nowMs?: number;
+}): Promise<RateLimitInfo> {
+  const {
+    key,
+    burstMax = AI_RATE_LIMIT_2M_MAX,
+    windowMs = AI_RATE_LIMIT_2M_WINDOW_MS,
+    dailyMax = AI_RATE_LIMIT_DAILY_MAX,
+    nowMs = Date.now(),
+  } = params;
 
   if (getSupabaseConfig()) {
     try {
@@ -139,6 +159,9 @@ export async function consumeAiRateLimit(ipKey: string, nowMs = Date.now()): Pro
         dayKey: existing?.day_key ?? currentDayKey(nowMs),
         dayCount: existing?.day_count ?? 0,
         nowMs,
+        burstMax,
+        windowMs,
+        dailyMax,
       });
 
       await sbFetch("hr_autopilot_rate_limits?on_conflict=key", {
@@ -167,6 +190,9 @@ export async function consumeAiRateLimit(ipKey: string, nowMs = Date.now()): Pro
     dayKey: existing?.dayKey ?? currentDayKey(nowMs),
     dayCount: existing?.dayCount ?? 0,
     nowMs,
+    burstMax,
+    windowMs,
+    dailyMax,
   });
   localBuckets.set(key, {
     windowHits: evaluated.nextWindowHits,
@@ -174,4 +200,39 @@ export async function consumeAiRateLimit(ipKey: string, nowMs = Date.now()): Pro
     dayCount: evaluated.nextDayCount,
   });
   return evaluated.info;
+}
+
+/**
+ * Checks both per-IP burst/daily caps (5/2m, 25/day) and the global daily server cap (120/day).
+ */
+export async function consumeAiRateLimit(ipKey: string, nowMs = Date.now()): Promise<RateLimitInfo> {
+  const ipResult = await consumeScopedRateLimit({
+    key: `ai:${ipKey}`,
+    burstMax: AI_RATE_LIMIT_2M_MAX,
+    windowMs: AI_RATE_LIMIT_2M_WINDOW_MS,
+    dailyMax: AI_RATE_LIMIT_DAILY_MAX,
+    nowMs,
+  });
+  if (!ipResult.allowed) {
+    return ipResult;
+  }
+
+  const globalResult = await consumeScopedRateLimit({
+    key: "ai:__global__",
+    burstMax: AI_RATE_LIMIT_GLOBAL_DAILY_MAX,
+    windowMs: AI_RATE_LIMIT_2M_WINDOW_MS,
+    dailyMax: AI_RATE_LIMIT_GLOBAL_DAILY_MAX,
+    nowMs,
+  });
+  if (!globalResult.allowed) {
+    return {
+      ...ipResult,
+      allowed: false,
+      remainingDay: 0,
+      resetSeconds: globalResult.resetSeconds,
+      limitReason: "daily_cap",
+    };
+  }
+
+  return ipResult;
 }

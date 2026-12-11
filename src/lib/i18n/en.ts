@@ -282,6 +282,41 @@ export interface Dictionary {
     loggedLocal: string;
     failed: string;
   };
+  feedback: {
+    savingLabel: string;
+    cvUploadTitle: string;
+    cvUploadSteps: string[];
+    cvTextTitle: string;
+    cvTextSteps: string[];
+    leaveCheckTitle: string;
+    leaveCheckSteps: string[];
+    offboardingDraftTitle: string;
+    offboardingDraftSteps: string[];
+    dismissToast: string;
+    localeSwitchedEn: string;
+    localeSwitchedRo: string;
+    resetSuccess: string;
+    settingsSaved: string;
+    milestoneCompleted: string;
+    presetLoaded: string;
+    cvUploadedSuccess: string;
+    cvAnalyzedSuccess: string;
+    offerApprovedSuccess: string;
+    leavePresetLoaded: string;
+    leaveCheckedAuto: string;
+    leaveCheckedReview: string;
+    leaveAltApplied: string;
+    leaveSubmittedSuccess: string;
+    leaveApprovedSuccess: string;
+    leaveRejectedSuccess: string;
+    icsDownloadedSuccess: string;
+    offboardingDraftSuccess: string;
+    offboardingFinalizedSuccess: string;
+    directoryUpdatedSuccess: string;
+    docPrinted: string;
+    docDownloadedTxt: string;
+    docDownloadedMd: string;
+  };
 }
 
 export const en: Dictionary = {
@@ -610,5 +645,53 @@ export const en: Dictionary = {
     delivered: "Delivered",
     loggedLocal: "Logged in Outbox",
     failed: "Delivery Failed",
+  },
+  feedback: {
+    savingLabel: "Saving...",
+    cvUploadTitle: "Extracting CV document and structuring onboarding profile...",
+    cvUploadSteps: [
+      "Reading document text (PDF / DOCX / TXT)",
+      "Extracting candidate fields, salary, and skills with AI",
+      "Checking department pay band & preparing IT tasks",
+    ],
+    cvTextTitle: "Analyzing candidate notes with AI...",
+    cvTextSteps: [
+      "Parsing role, compensation, and start date",
+      "Validating salary range & generating offer letter + IT tasks",
+    ],
+    leaveCheckTitle: "Checking calendar rules and team coverage...",
+    leaveCheckSteps: [
+      "Parsing requested dates and excluding Moldova public holidays",
+      "Calculating department overlap and alternative windows",
+    ],
+    offboardingDraftTitle: "Recalculating settlement and handover summary...",
+    offboardingDraftSteps: [
+      "Computing unused leave compensation and pro-rata salary",
+      "Drafting handover checklist and termination notice",
+    ],
+    dismissToast: "Dismiss notification",
+    localeSwitchedEn: "Interface switched to English",
+    localeSwitchedRo: "Interfața comutată în Română",
+    resetSuccess: "Demo workspace reset to clean initial state",
+    settingsSaved: "AI settings and company policies saved",
+    milestoneCompleted: "Probation stage marked as completed",
+    presetLoaded: "Sample CV loaded into editor",
+    cvUploadedSuccess: "CV uploaded and structured automatically",
+    cvAnalyzedSuccess: "Candidate profile & onboarding package ready",
+    offerApprovedSuccess: "Employee added and notifications dispatched",
+    leavePresetLoaded: "Leave scenario loaded",
+    leaveCheckedAuto: "Eligible automatically with sufficient team coverage",
+    leaveCheckedReview: "Team overlap detected - review required",
+    leaveAltApplied: "Conflict-free dates applied",
+    leaveSubmittedSuccess: "Leave request submitted to approval queue",
+    leaveApprovedSuccess: "Leave approved and .ICS invite generated",
+    leaveRejectedSuccess: "Leave request rejected",
+    icsDownloadedSuccess: "Calendar invitation (.ICS) downloaded",
+    offboardingDraftSuccess: "Offboarding package & liquidation updated",
+    offboardingFinalizedSuccess: "Offboarding finalized and employee archived",
+    directoryUpdatedSuccess: "Employee record saved to database",
+    docPrinted: "Print preview opened (A4)",
+    docDownloadedTxt: "Document downloaded (.TXT)",
+    docDownloadedMd: "Document downloaded (.MD)",
   },
 };

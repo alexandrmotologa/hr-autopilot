@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  consumeScopedRateLimit,
+  getClientIpFromRequest,
+  hashClientIp,
+} from "@/lib/ai/rate-limit";
+import { validatePublicWebhookUrl } from "@/lib/utils/security";
 
 const DispatchSchema = z.object({
   webhookUrl: z.string().optional(),
@@ -41,6 +47,24 @@ async function sendTelegramNotification(subject: string, bodyPreview: string): P
 
 export async function POST(req: NextRequest) {
   try {
+    const ipHash = hashClientIp(getClientIpFromRequest(req));
+    const rate = await consumeScopedRateLimit({
+      key: `webhook:${ipHash}`,
+      burstMax: 20,
+      dailyMax: 100,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          delivered: false,
+          deliveryStatus: "failed",
+          reason: "Webhook dispatch rate limit exceeded",
+          resetSeconds: rate.resetSeconds,
+        },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const parsed = DispatchSchema.safeParse(body);
     if (!parsed.success) {
@@ -62,25 +86,13 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    let urlObj: URL;
-    try {
-      urlObj = new URL(targetUrl);
-    } catch {
+    const urlCheck = validatePublicWebhookUrl(targetUrl);
+    if (!urlCheck.ok) {
       return NextResponse.json(
         {
           delivered: telegramDelivered,
           deliveryStatus: telegramDelivered ? "delivered" : "failed",
-          statusCode: 400,
-        },
-        { status: telegramDelivered ? 200 : 400 }
-      );
-    }
-
-    if (urlObj.protocol !== "https:" && urlObj.protocol !== "http:") {
-      return NextResponse.json(
-        {
-          delivered: telegramDelivered,
-          deliveryStatus: telegramDelivered ? "delivered" : "failed",
+          reason: urlCheck.reason,
           statusCode: 400,
         },
         { status: telegramDelivered ? 200 : 400 }
@@ -90,7 +102,7 @@ export async function POST(req: NextRequest) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     try {
-      const res = await fetch(urlObj.toString(), {
+      const res = await fetch(urlCheck.url.toString(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

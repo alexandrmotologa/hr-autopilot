@@ -12,14 +12,37 @@ interface PrintableDocProps {
 }
 
 export function PrintableDoc({ title, filenameBase, content, kind }: PrintableDocProps) {
-  const { dict } = useHr();
+  const { dict, pushToast } = useHr();
 
   const printLabel =
     kind === "offer" ? dict.onboarding.printOffer : dict.offboarding.printNotice;
 
+  const handlePrint = () => {
+    pushToast({
+      tone: "info",
+      title: dict.feedback.docPrinted,
+      description: title,
+    });
+    window.print();
+  };
+
+  const handleDownloadTxt = () => {
+    downloadTextFile(`${filenameBase}.txt`, content);
+    pushToast({
+      tone: "success",
+      title: dict.feedback.docDownloadedTxt,
+      description: `${filenameBase}.txt`,
+    });
+  };
+
   const handleDownloadMd = () => {
     const md = `# ${title}\n\n\`\`\`text\n${content}\n\`\`\`\n`;
     downloadTextFile(`${filenameBase}.md`, md, "text/markdown;charset=utf-8");
+    pushToast({
+      tone: "success",
+      title: dict.feedback.docDownloadedMd,
+      description: `${filenameBase}.md`,
+    });
   };
 
   return (
@@ -29,7 +52,7 @@ export function PrintableDoc({ title, filenameBase, content, kind }: PrintableDo
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={handlePrint}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 active:scale-[0.98] whitespace-nowrap shrink-0"
           >
             <Printer className="h-3.5 w-3.5" />
@@ -37,7 +60,7 @@ export function PrintableDoc({ title, filenameBase, content, kind }: PrintableDo
           </button>
           <button
             type="button"
-            onClick={() => downloadTextFile(`${filenameBase}.txt`, content)}
+            onClick={handleDownloadTxt}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 active:scale-[0.98] whitespace-nowrap shrink-0"
           >
             <Download className="h-3.5 w-3.5" />
