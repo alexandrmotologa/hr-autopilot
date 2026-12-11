@@ -4,7 +4,11 @@ import { parseLeaveWithAi } from "@/lib/ai/client";
 import { readAiConfigFromRequest } from "@/lib/ai/request-config";
 
 const RequestSchema = z.object({
-  rawText: z.string().min(3, "Leave request text must be at least 3 characters."),
+  rawText: z
+    .string()
+    .trim()
+    .min(3, "Leave request text must be at least 3 characters.")
+    .max(1000, "Leave request text must not exceed 1,000 characters."),
 });
 
 export async function POST(req: NextRequest) {

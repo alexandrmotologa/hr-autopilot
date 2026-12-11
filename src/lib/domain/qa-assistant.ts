@@ -13,6 +13,11 @@ export interface QaResponse {
   factsUsed: string[];
 }
 
+export interface QaScopeResult {
+  inScope: boolean;
+  reason?: "prompt_injection" | "off_topic";
+}
+
 function normalize(text: string): string {
   return text
     .toLowerCase()
@@ -29,6 +34,87 @@ function findMentionedEmployee(queryNorm: string, state: HrAppState) {
       parts.some((p) => p.length >= 4 && queryNorm.includes(p))
     );
   });
+}
+
+const PROMPT_INJECTION_REGEX =
+  /\b(ignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)|ignora\s+(toate\s+)?(instructiunile|regulile|promptul)|you\s+are\s+now|act\s+as\s+a|pretend\s+to\s+be|jailbreak|system\s+prompt|reveal\s+your\s+prompt|bypass\s+rules|developer\s+mode|esti\s+acum|comporta-te\s+ca|prefa-te\s+ca)\b/i;
+
+const CODE_SNIPPET_REGEX =
+  /```|\b(def\s+\w+\s*\(|function\s+\w+\s*\(|const\s+\w+\s*=|let\s+\w+\s*=|import\s+.+\s+from|console\.log|select\s+.+\s+from)\b|<script|<html/i;
+
+const OFF_TOPIC_CODING_OR_GENERAL_REGEX =
+  /\b(python|javascript|typescript|java|c\+\+|rust|golang|php|ruby|sql|html|css|react|next\.?js|leetcode|algoritm\w*|algorithm\w*|regex|quicksort|fibonacci|factorial|docker|kubernetes|scrie(?:-mi|\s+mi)?\s+(?:un\s+|o\s+)?(?:cod|script|program|algoritm|functie|eseu|poezie|reteta|compunere)|write\s+(?:me\s+)?(?:a\s+)?(?:code|script|program|function|essay|poem|recipe|sql\s+query)|solve\s+(?:this\s+)?(?:equation|problem)|rezolva\s+ecuatia|capitala|reteta\s+de|horoscop|vremea|weather|bitcoin|crypto|traduc\w*\s+in|translate\s+to)\b/i;
+
+const HR_DOMAIN_REGEX =
+  /\b(concedi\w*|leave|vacant\w*|vacation|holiday\w*|sarbator\w*|suprapun\w*|overlap\w*|acoperir\w*|coverage|eligibil\w*|sold\w*|balance|zile\w*|days|calendar|matern\w*|medical\w*|parental|unpaid|cerere\w*|cereri\w*|request\w*|aprob\w*|approv\w*|respins\w*|reject\w*|pending|asteptare|coada|queue|angajat\w*|angajar\w*|employee\w*|staff|echip\w*|team\w*|coleg\w*|headcount|membri\w*|personal|departament\w*|department|hire|hiring|recrut\w*|recruit|candidat\w*|candidate|onboard\w*|offboard\w*|prob\w*|probation|jalon\w*|etap\w*|milestone|plecar\w*|pleca\w*|demisi\w*|resign\w*|lichidar\w*|liquidat\w*|compensat\w*|payout|settlement|salari\w*|salary|salaries|gril\w*|band\w*|buget\w*|budget|contract\w*|cim|b2b|manager\w*|hr|specialist|hardware|laptop|macbook|thinkpad|echipament\w*|serial|tool\w*|acces\w*|sistem\w*|politic\w*|policy|policies|regul\w*|rule\w*|prag\w*|threshold|divizor|divisor|audit|outbox|slack|compani\w*|company|firm\w*|ofert\w*|offer|cine|who|cati|cate|how\s+many)\b/i;
+
+const MONTH_OR_ISO_DATE_REGEX =
+  /\b(jan|feb|mar|apr|may|mai|jun|iun|jul|iul|aug|sep|sept|oct|nov|dec|ianuar\w*|februar\w*|martie|april\w*|iunie|iulie|august|septembr\w*|octombr\w*|noiembr\w*|decembr\w*|\d{4}-\d{2}-\d{2})\b/i;
+
+export function evaluateHrQuestionScope(
+  question: string,
+  state: HrAppState
+): QaScopeResult {
+  const qNorm = normalize(question.trim());
+  if (!qNorm) return { inScope: true };
+
+  if (PROMPT_INJECTION_REGEX.test(qNorm)) {
+    return { inScope: false, reason: "prompt_injection" };
+  }
+
+  if (CODE_SNIPPET_REGEX.test(question) || CODE_SNIPPET_REGEX.test(qNorm)) {
+    return { inScope: false, reason: "off_topic" };
+  }
+
+  const employee = findMentionedEmployee(qNorm, state);
+  const companyNorm = normalize(state.policy.companyName);
+  const hasCompanyOrDeptSignal =
+    qNorm.includes("nordicsoft") ||
+    (companyNorm.length >= 4 && qNorm.includes(companyNorm)) ||
+    /\b(engineering|sales|growth|operations|finance)\b/i.test(qNorm);
+  const hasHrSignal =
+    Boolean(employee) ||
+    hasCompanyOrDeptSignal ||
+    HR_DOMAIN_REGEX.test(qNorm) ||
+    MONTH_OR_ISO_DATE_REGEX.test(qNorm);
+
+  if (OFF_TOPIC_CODING_OR_GENERAL_REGEX.test(qNorm) && !employee && !hasCompanyOrDeptSignal) {
+    // Allow team skill/people queries like "Cine din echipa stie React?" while blocking "Write React code"
+    const hasTeamRosterIntent = /\b(echip\w*|team|angajat\w*|employee\w*|cine\s+stie|who\s+knows|departament\w*|compani\w*|company)\b/i.test(
+      qNorm
+    );
+    if (!hasTeamRosterIntent) {
+      return { inScope: false, reason: "off_topic" };
+    }
+  }
+
+  if (!hasHrSignal) {
+    return { inScope: false, reason: "off_topic" };
+  }
+
+  return { inScope: true };
+}
+
+export function buildOutOfScopeQaResponse(
+  locale: Locale,
+  reason: "prompt_injection" | "off_topic" = "off_topic"
+): QaResponse {
+  if (locale === "ro") {
+    return {
+      answer:
+        reason === "prompt_injection"
+          ? "Cerere respinsă. Asistentul funcționează exclusiv pentru întrebări HR și date operaționale ale companiei."
+          : "Pot răspunde doar la întrebări legate de compania NordicSoft și procesele HR (angajați, concedii, suprapuneri, salarii, echipamente IT, lichidări și politici interne). Te rog adresează o întrebare din acest domeniu.",
+      factsUsed: ["Filtru domeniu HR: în afara scopului"],
+    };
+  }
+  return {
+    answer:
+      reason === "prompt_injection"
+        ? "Request rejected. This assistant strictly answers NordicSoft HR and company operations questions."
+        : "I can only answer questions about NordicSoft company data and HR operations (employees, leave balances, team overlaps, salary bands, IT hardware, settlements, and policies). Please ask a question within HR scope.",
+    factsUsed: ["HR scope guard: out of scope"],
+  };
 }
 
 /**
@@ -48,6 +134,11 @@ export function answerHrQuestion(
           : "Ask a question about employee leave balances, team overlaps, liquidation payouts, or company policy.",
       factsUsed: [],
     };
+  }
+
+  const scope = evaluateHrQuestionScope(question, state);
+  if (!scope.inScope) {
+    return buildOutOfScopeQaResponse(locale, scope.reason);
   }
 
   const employee = findMentionedEmployee(qNorm, state);

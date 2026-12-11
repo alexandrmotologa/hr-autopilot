@@ -21,10 +21,13 @@ interface ChatTurn {
   engine: string;
 }
 
+const MAX_QA_LENGTH = 500;
+
 export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
   const { state, dict, workspaceId, getAiHeaders, notifyRateLimit } = useHr();
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
 
   if (!open) return null;
@@ -32,6 +35,15 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
   const ask = async (q: string) => {
     const trimmed = q.trim();
     if (!trimmed || loading) return;
+    if (trimmed.length > MAX_QA_LENGTH) {
+      setErrorMsg(
+        state.locale === "ro"
+          ? `Întrebarea nu poate depăși ${MAX_QA_LENGTH} de caractere.`
+          : `Question must not exceed ${MAX_QA_LENGTH} characters.`
+      );
+      return;
+    }
+    setErrorMsg(null);
     setLoading(true);
     setInput("");
 
@@ -66,6 +78,16 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
           },
           ...prev,
         ]);
+        return;
+      }
+      if (res.status >= 400 && res.status < 500) {
+        const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+        setErrorMsg(
+          errJson?.error ??
+            (state.locale === "ro"
+              ? "Întrebare invalidă (verifică lungimea maximă de 500 caractere)."
+              : "Invalid question (check the 500-character limit).")
+        );
         return;
       }
     } catch {
@@ -139,31 +161,43 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
             e.preventDefault();
             void ask(input);
           }}
-          className="mt-4 flex gap-2"
+          className="mt-4 space-y-1.5"
         >
-          <label htmlFor="hr-qa-input" className="sr-only">
-            {dict.assistant.title}
-          </label>
-          <input
-            id="hr-qa-input"
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={dict.assistant.placeholder}
-            className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-          />
-          <button
-            type="submit"
-            disabled={loading || input.trim().length < 2}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
-          >
-            {loading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Send className="h-3.5 w-3.5" />
-            )}
-            <span>{dict.assistant.sendBtn}</span>
-          </button>
+          <div className="flex gap-2">
+            <label htmlFor="hr-qa-input" className="sr-only">
+              {dict.assistant.title}
+            </label>
+            <input
+              id="hr-qa-input"
+              type="text"
+              maxLength={MAX_QA_LENGTH}
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                if (errorMsg) setErrorMsg(null);
+              }}
+              placeholder={dict.assistant.placeholder}
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            />
+            <button
+              type="submit"
+              disabled={loading || input.trim().length < 2}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              {loading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              <span>{dict.assistant.sendBtn}</span>
+            </button>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
+            <span className="truncate text-[#BE123C]">{errorMsg ?? ""}</span>
+            <span className="font-mono-tabular shrink-0">
+              {input.length}/{MAX_QA_LENGTH}
+            </span>
+          </div>
         </form>
 
         <div className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1">

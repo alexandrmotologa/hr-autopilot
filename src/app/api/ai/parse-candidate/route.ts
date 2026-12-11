@@ -4,7 +4,14 @@ import { extractCandidateWithAi } from "@/lib/ai/client";
 import { readAiConfigFromRequest } from "@/lib/ai/request-config";
 
 const RequestSchema = z.object({
-  rawText: z.string().min(5, "Candidate notes or CV text must be at least 5 characters."),
+  rawText: z
+    .string()
+    .trim()
+    .min(5, "Candidate notes or CV text must be at least 5 characters.")
+    .max(
+      20000,
+      "Candidate CV text must not exceed 20,000 characters (approx. 3 A4 pages)."
+    ),
 });
 
 export async function POST(req: NextRequest) {

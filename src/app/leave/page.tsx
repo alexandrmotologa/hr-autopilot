@@ -463,6 +463,7 @@ export default function LeavePage() {
               <textarea
                 id="leave-raw-input"
                 rows={3}
+                maxLength={1000}
                 value={rawInput}
                 onChange={(e) => setRawInputOverride(e.target.value)}
                 placeholder={dict.leave.inputPlaceholder}

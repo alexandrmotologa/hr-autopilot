@@ -6,7 +6,7 @@ import { HrAppStateSchema, LocaleSchema } from "@/lib/storage/types";
 import { isSupabaseConfigured, loadSupabaseWorkspace } from "@/lib/storage/supabase-server";
 
 const RequestSchema = z.object({
-  question: z.string().min(2).max(500),
+  question: z.string().trim().min(2).max(500),
   locale: LocaleSchema.default("en"),
   workspaceId: z.string().optional(),
   state: HrAppStateSchema.optional(),

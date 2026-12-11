@@ -382,6 +382,7 @@ export default function OnboardingPage() {
           <textarea
             id="candidate-raw-text"
             rows={6}
+            maxLength={20000}
             disabled={parsing}
             value={parsing && uploadingFileName ? "" : rawText}
             onChange={(e) => {
@@ -399,6 +400,9 @@ export default function OnboardingPage() {
                 : "border-slate-300 bg-white"
             }`}
           />
+          <div className="flex justify-end text-[11px] font-mono-tabular text-[#64748B]">
+            {rawText.length} / 20000
+          </div>
         </div>
 
         {errorMsg && (

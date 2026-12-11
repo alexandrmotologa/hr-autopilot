@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
       file.name,
       Buffer.from(arrayBuffer)
     );
-    const cleanedText = rawExtracted.replace(/\0/g, "").trim().slice(0, 6000);
+    const cleanedText = rawExtracted.replace(/\0/g, "").trim().slice(0, 20000);
 
     if (cleanedText.length < 10) {
       return NextResponse.json(
