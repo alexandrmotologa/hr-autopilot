@@ -693,7 +693,7 @@ export default function LeavePage() {
                                   decidedBy: managerLabel,
                                 })
                               }
-                              className="rounded-lg bg-[#059669] px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 active:scale-[0.98] whitespace-nowrap shrink-0"
+                              className="rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 active:scale-[0.98] whitespace-nowrap shrink-0"
                             >
                               {dict.leave.approveBtn}
                             </button>

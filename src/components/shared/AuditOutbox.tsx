@@ -38,7 +38,12 @@ export function AuditOutboxPanels() {
         {state.outbox.length === 0 ? (
           <p className="text-sm text-[#475569]">{dict.dashboard.noOutbox}</p>
         ) : (
-          <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label={dict.dashboard.outboxTitle}
+            className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg"
+          >
             {state.outbox.slice(0, 12).map((item) => {
               const isExpanded = expandedId === item.id;
               const ChannelIcon =
@@ -123,7 +128,12 @@ export function AuditOutboxPanels() {
         {state.auditLog.length === 0 ? (
           <p className="text-sm text-[#475569]">{dict.dashboard.noAudit}</p>
         ) : (
-          <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label={dict.dashboard.auditTitle}
+            className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg"
+          >
             {state.auditLog.slice(0, 14).map((ev) => (
               <div
                 key={ev.id}
