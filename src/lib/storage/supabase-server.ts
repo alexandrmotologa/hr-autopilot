@@ -339,16 +339,14 @@ export async function seedSupabaseWorkspace(
   locale: Locale = "en"
 ): Promise<HrAppState> {
   const ws = sanitizeWorkspaceId(workspaceId);
+  const encodedWs = encodeURIComponent(ws);
   const seed = createSeedState();
   seed.locale = locale;
 
-  // Delete existing workspace (cascades cleanly to all child tables)
-  await sbFetch(`hr_autopilot_workspaces?id=eq.${encodeURIComponent(ws)}`, {
-    method: "DELETE",
-  });
-
-  await sbFetch("hr_autopilot_workspaces", {
+  // Keep parent workspace row alive via upsert so concurrent reads/resets never hit FK 23503
+  await sbFetch("hr_autopilot_workspaces?on_conflict=id", {
     method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates" },
     body: JSON.stringify({
       id: ws,
       version: seed.version,
@@ -359,9 +357,17 @@ export async function seedSupabaseWorkspace(
     }),
   });
 
+  await Promise.all([
+    sbFetch(`hr_autopilot_employees?workspace_id=eq.${encodedWs}`, { method: "DELETE" }),
+    sbFetch(`hr_autopilot_leave_requests?workspace_id=eq.${encodedWs}`, { method: "DELETE" }),
+    sbFetch(`hr_autopilot_audit_log?workspace_id=eq.${encodedWs}`, { method: "DELETE" }),
+    sbFetch(`hr_autopilot_outbox?workspace_id=eq.${encodedWs}`, { method: "DELETE" }),
+  ]);
+
   if (seed.employees.length > 0) {
-    await sbFetch("hr_autopilot_employees", {
+    await sbFetch("hr_autopilot_employees?on_conflict=workspace_id,id", {
       method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify(
         seed.employees.map((emp, idx) => mapEmployeeToRow(ws, emp, (idx + 1) * 10))
       ),
@@ -369,22 +375,25 @@ export async function seedSupabaseWorkspace(
   }
 
   if (seed.leaveRequests.length > 0) {
-    await sbFetch("hr_autopilot_leave_requests", {
+    await sbFetch("hr_autopilot_leave_requests?on_conflict=workspace_id,id", {
       method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify(seed.leaveRequests.map((req) => mapLeaveToRow(ws, req))),
     });
   }
 
   if (seed.auditLog.length > 0) {
-    await sbFetch("hr_autopilot_audit_log", {
+    await sbFetch("hr_autopilot_audit_log?on_conflict=workspace_id,id", {
       method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify(seed.auditLog.map((ev) => mapAuditToRow(ws, ev))),
     });
   }
 
   if (seed.outbox.length > 0) {
-    await sbFetch("hr_autopilot_outbox", {
+    await sbFetch("hr_autopilot_outbox?on_conflict=workspace_id,id", {
       method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates" },
       body: JSON.stringify(seed.outbox.map((msg) => mapOutboxToRow(ws, msg))),
     });
   }
