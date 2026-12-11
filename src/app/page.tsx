@@ -52,7 +52,10 @@ export default function CommandCenterPage() {
 
       {/* Operational KPI strip with primary focus on Pending Approvals */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="ui-card rounded-xl p-4 border-blue-200 bg-blue-50/40">
+        <Link
+          href="/leave#approval-queue"
+          className="ui-card group block rounded-xl p-4 border-blue-200 bg-blue-50/40 transition hover:border-blue-400 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+        >
           <p className="text-xs font-medium text-[#475569]">
             {dict.dashboard.pendingApprovals}
           </p>
@@ -60,20 +63,23 @@ export default function CommandCenterPage() {
             <span className="font-mono-tabular text-3xl font-semibold text-[#0F172A]">
               {pendingLeaves}
             </span>
-            <Link
-              href="/leave"
-              className="btn-nowrap inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:text-blue-700"
-            >
+            <span className="btn-nowrap inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] group-hover:text-blue-700">
               <span>{dict.dashboard.pendingApprovalsAction}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+              <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </span>
           </div>
-        </div>
+        </Link>
 
-        <div className="ui-card rounded-xl p-4">
-          <p className="text-xs font-medium text-[#475569]">
-            {dict.dashboard.activeEmployees}
-          </p>
+        <Link
+          href="/directory"
+          className="ui-card group block rounded-xl p-4 transition hover:border-blue-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#475569]">
+              {dict.dashboard.activeEmployees}
+            </p>
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-[#2563EB] shrink-0" />
+          </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="font-mono-tabular text-3xl font-semibold text-[#0F172A]">
               {activeHeadcount}
@@ -82,12 +88,18 @@ export default function CommandCenterPage() {
               +{maternityCount} {dict.dashboard.maternityCountNote}
             </span>
           </div>
-        </div>
+        </Link>
 
-        <div className="ui-card rounded-xl p-4">
-          <p className="text-xs font-medium text-[#475569]">
-            {dict.dashboard.automatedTasks}
-          </p>
+        <Link
+          href="#audit-outbox"
+          className="ui-card group block rounded-xl p-4 transition hover:border-blue-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#475569]">
+              {dict.dashboard.automatedTasks}
+            </p>
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-[#2563EB] shrink-0" />
+          </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="font-mono-tabular text-3xl font-semibold text-[#0F172A]">
               {state.metrics.automatedTasksCount}
@@ -96,12 +108,18 @@ export default function CommandCenterPage() {
               {hoursSaved}h {dict.dashboard.hoursSavedLabel}
             </span>
           </div>
-        </div>
+        </Link>
 
-        <div className="ui-card rounded-xl p-4">
-          <p className="text-xs font-medium text-[#475569]">
-            {dict.dashboard.teamCoverageToday}
-          </p>
+        <Link
+          href="/leave#department-calendar"
+          className="ui-card group block rounded-xl p-4 transition hover:border-blue-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#475569]">
+              {dict.dashboard.teamCoverageToday}
+            </p>
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-[#2563EB] shrink-0" />
+          </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
             <span className="font-mono-tabular text-3xl font-semibold text-[#0F172A]">
               {augCoverage}%
@@ -118,7 +136,7 @@ export default function CommandCenterPage() {
                 : dict.dashboard.coverageHealthy}
             </span>
           </div>
-        </div>
+        </Link>
       </section>
 
       {/* Autopilot vs Human Responsibility Matrix */}

@@ -25,7 +25,7 @@ export function AuditOutboxPanels() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div id="audit-outbox" className="scroll-mt-28 grid grid-cols-1 gap-6 lg:grid-cols-2">
       {/* Integration Outbox */}
       <section className="ui-card rounded-xl p-5">
         <div className="mb-4 flex items-center justify-between gap-3">

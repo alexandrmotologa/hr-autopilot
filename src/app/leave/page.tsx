@@ -701,7 +701,7 @@ export default function LeavePage() {
       </div>
 
       {/* Department Leave Timeline (Dynamic 2-Month Window) */}
-      <section className="ui-card rounded-xl p-5 space-y-4">
+      <section id="department-calendar" className="scroll-mt-28 ui-card rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <CalendarIcon className="h-4 w-4 text-[#2563EB]" />
@@ -895,7 +895,7 @@ export default function LeavePage() {
 
       {/* Manager Approval Queue */}
       {mode === "manager" && (
-        <section className="ui-card rounded-xl p-5 space-y-4">
+        <section id="approval-queue" className="scroll-mt-28 ui-card rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold text-[#0F172A]">
