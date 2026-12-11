@@ -84,8 +84,8 @@ export const ro: Dictionary = {
         saved: "~65 min / plecare",
       },
     },
-    probationTitle: "Jaloane Perioadă de Probă (90 Zile)",
-    probationEmpty: "Nu există jaloane de probă în așteptare.",
+    probationTitle: "Etape Perioadă de Probă (90 Zile)",
+    probationEmpty: "Nu există evaluări în perioada de probă în așteptare.",
     markComplete: "Marchează Finalizat",
     completedLabel: "Finalizat",
     dueLabel: "Termen",
@@ -228,7 +228,7 @@ export const ro: Dictionary = {
   directory: {
     title: "Director Angajați & Politici Companie",
     subtitle:
-      "Lista live a echipei, actualizată automat la fiecare angajare, aprobare de concediu, jalon de probă sau plecare.",
+      "Lista live a echipei, actualizată automat la fiecare angajare, aprobare de concediu, evaluare din perioada de probă sau plecare.",
     searchPlaceholder: "Caută după nume, funcție sau email...",
     allDepartments: "Toate Departamentele",
     colEmployee: "Angajat",

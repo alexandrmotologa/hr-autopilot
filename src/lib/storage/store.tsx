@@ -845,7 +845,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         actorName: emp.managerName ?? "Operations Manager",
         workflow: "onboarding",
         summaryEn: `Completed Day-${ms.day} probation milestone for ${emp.fullName}.`,
-        summaryRo: `Finalizat jalonul de probă Ziua ${ms.day} pentru ${emp.fullName}.`,
+        summaryRo: `Finalizată evaluarea de probă din Ziua ${ms.day} pentru ${emp.fullName}.`,
         minutesSaved: 10,
       };
 

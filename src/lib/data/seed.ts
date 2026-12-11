@@ -500,7 +500,7 @@ export function createSeedState(): HrAppState {
         summaryEn:
           "Activated maternity leave coverage mode for Natalia Gherasim and scheduled 90-day probation milestones for Victoria Ursu.",
         summaryRo:
-          "Activat modul de acoperire concediu de maternitate pentru Natalia Gherasim și programat jaloanele de probă (90 zile) pentru Victoria Ursu.",
+          "Activat modul de acoperire concediu de maternitate pentru Natalia Gherasim și programat etapele perioadei de probă (90 zile) pentru Victoria Ursu.",
         minutesSaved: 45,
       },
     ],
