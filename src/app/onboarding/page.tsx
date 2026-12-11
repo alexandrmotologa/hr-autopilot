@@ -30,12 +30,18 @@ export default function OnboardingPage() {
   const { state, dict, getAiHeaders, notifyRateLimit, approveOnboarding, pushToast } = useHr();
 
   const [rawTextOverride, setRawTextOverride] = useState<string | null>(null);
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const activePreset = activePresetId
+    ? CANDIDATE_PRESETS.find((p) => p.id === activePresetId) ?? null
+    : null;
   const rawText =
     rawTextOverride !== null
       ? rawTextOverride
-      : state.locale === "ro"
-        ? (CANDIDATE_PRESETS[0].rawTextRo ?? CANDIDATE_PRESETS[0].rawText)
-        : CANDIDATE_PRESETS[0].rawText;
+      : activePreset
+        ? state.locale === "ro"
+          ? (activePreset.rawTextRo ?? activePreset.rawText)
+          : activePreset.rawText
+        : "";
   const [parsing, setParsing] = useState(false);
   const [approving, setApproving] = useState(false);
   const [uploadingFileName, setUploadingFileName] = useState<string | null>(null);
@@ -122,6 +128,7 @@ export default function OnboardingPage() {
     if (!file) return;
     setParsing(true);
     setUploadingFileName(file.name);
+    setActivePresetId(null);
     setRawTextOverride("");
     setCandidate(null);
     setErrorMsg(null);
@@ -274,30 +281,35 @@ export default function OnboardingPage() {
             {dict.onboarding.presetsLabel}
           </p>
           <div className="flex flex-wrap gap-2">
-            {CANDIDATE_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => {
-                  const label = state.locale === "ro" ? preset.labelRo : preset.labelEn;
-                  setUploadingFileName(null);
-                  setRawTextOverride(
-                    state.locale === "ro"
-                      ? (preset.rawTextRo ?? preset.rawText)
-                      : preset.rawText
-                  );
-                  setApprovedEmployeeId(null);
-                  pushToast({
-                    tone: "info",
-                    title: dict.feedback.presetLoaded,
-                    description: label,
-                  });
-                }}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-100 whitespace-nowrap shrink-0"
-              >
-                {state.locale === "ro" ? preset.labelRo : preset.labelEn}
-              </button>
-            ))}
+            {CANDIDATE_PRESETS.map((preset) => {
+              const isActive = activePresetId === preset.id && rawTextOverride === null;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    const label = state.locale === "ro" ? preset.labelRo : preset.labelEn;
+                    setUploadingFileName(null);
+                    setActivePresetId(preset.id);
+                    setRawTextOverride(null);
+                    setErrorMsg(null);
+                    setApprovedEmployeeId(null);
+                    pushToast({
+                      tone: "info",
+                      title: dict.feedback.presetLoaded,
+                      description: label,
+                    });
+                  }}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    isActive
+                      ? "border-[#2563EB] bg-blue-50 text-[#2563EB]"
+                      : "border-slate-200 bg-slate-50 text-[#0F172A] hover:bg-slate-100"
+                  }`}
+                >
+                  {state.locale === "ro" ? preset.labelRo : preset.labelEn}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -337,24 +349,55 @@ export default function OnboardingPage() {
         </div>
 
         <div className="space-y-1.5">
-          <label
-            htmlFor="candidate-raw-text"
-            className="block text-xs font-medium text-[#0F172A]"
-          >
-            {dict.onboarding.rawLabel}
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="candidate-raw-text"
+              className="block text-xs font-medium text-[#0F172A]"
+            >
+              {dict.onboarding.rawLabel}
+            </label>
+            {rawText.trim().length === 0 && !parsing ? (
+              <span className="rounded-full border border-amber-200 bg-[#FFFBEB] px-2.5 py-0.5 text-[11px] font-medium text-[#B45309] whitespace-nowrap shrink-0">
+                {dict.onboarding.emptyInputBadge}
+              </span>
+            ) : (
+              !parsing && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePresetId(null);
+                    setRawTextOverride(null);
+                    setUploadingFileName(null);
+                    setCandidate(null);
+                    setErrorMsg(null);
+                    setApprovedEmployeeId(null);
+                  }}
+                  className="text-xs font-medium text-[#475569] hover:text-[#0F172A] underline underline-offset-2 whitespace-nowrap shrink-0"
+                >
+                  {dict.onboarding.clearInputBtn}
+                </button>
+              )
+            )}
+          </div>
           <textarea
             id="candidate-raw-text"
             rows={6}
             disabled={parsing}
             value={parsing && uploadingFileName ? "" : rawText}
-            onChange={(e) => setRawTextOverride(e.target.value)}
+            onChange={(e) => {
+              setActivePresetId(null);
+              setRawTextOverride(e.target.value);
+            }}
             placeholder={
               parsing && uploadingFileName
                 ? `${dict.onboarding.uploadingBtn} (${uploadingFileName})`
                 : dict.onboarding.rawPlaceholder
             }
-            className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white p-3 text-xs leading-relaxed text-[#0F172A] disabled:bg-slate-50 disabled:text-slate-400 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className={`font-mono-tabular w-full rounded-lg border p-3 text-xs leading-relaxed text-[#0F172A] disabled:bg-slate-50 disabled:text-slate-400 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20 ${
+              rawText.trim().length === 0 && !parsing
+                ? "border-dashed border-slate-300 bg-slate-50/50"
+                : "border-slate-300 bg-white"
+            }`}
           />
         </div>
 
@@ -398,6 +441,23 @@ export default function OnboardingPage() {
           />
         )}
       </section>
+
+      {/* Empty state notice when no candidate has been parsed yet */}
+      {!candidate && !parsing && (
+        <section className="no-print rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center">
+          <FileText className="mx-auto mb-2 h-6 w-6 text-slate-400" strokeWidth={1.75} />
+          <h2 className="text-sm font-semibold text-[#0F172A]">
+            {rawText.trim().length === 0
+              ? dict.onboarding.emptyStateTitle
+              : dict.onboarding.readyToAnalyzeTitle}
+          </h2>
+          <p className="mx-auto mt-1 max-w-xl text-xs leading-relaxed text-[#475569]">
+            {rawText.trim().length === 0
+              ? dict.onboarding.emptyStateDesc
+              : dict.onboarding.readyToAnalyzeDesc}
+          </p>
+        </section>
+      )}
 
       {/* Step 2 & 3: Review, Offer Letter, IT Tasks & Human Gate */}
       {candidate && (

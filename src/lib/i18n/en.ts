@@ -84,6 +84,12 @@ export interface Dictionary {
     uploadLabel: string;
     uploadHint: string;
     uploadingBtn: string;
+    emptyInputBadge: string;
+    clearInputBtn: string;
+    emptyStateTitle: string;
+    emptyStateDesc: string;
+    readyToAnalyzeTitle: string;
+    readyToAnalyzeDesc: string;
     stepReviewTitle: string;
     fullName: string;
     email: string;
@@ -443,6 +449,14 @@ export const en: Dictionary = {
     uploadLabel: "Upload CV (PDF, DOCX, TXT)",
     uploadHint: "Drag & drop or choose file (max 4 MB) to extract & analyze.",
     uploadingBtn: "Extracting CV...",
+    emptyInputBadge: "Empty input",
+    clearInputBtn: "Clear",
+    emptyStateTitle: "No candidate CV loaded yet",
+    emptyStateDesc:
+      "Upload a CV file (PDF, DOCX, TXT), select one of the «Load Sample CV» presets above, or paste candidate text to generate the structured profile, offer letter, and IT onboarding tasks.",
+    readyToAnalyzeTitle: "Candidate text ready for analysis",
+    readyToAnalyzeDesc:
+      "Click «Analyze & Draft Onboarding» above to extract structured fields, validate the department salary band, and prepare the offer pack.",
     stepReviewTitle: "Structured Review & Generated Pack",
     fullName: "Full Name",
     email: "Corporate Email",

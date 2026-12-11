@@ -109,6 +109,14 @@ export const ro: Dictionary = {
     uploadLabel: "Încarcă CV (PDF, DOCX, TXT)",
     uploadHint: "Trage fișierul sau selectează (max 4 MB) pentru extragere și analiză.",
     uploadingBtn: "Se extrage CV...",
+    emptyInputBadge: "Câmp gol",
+    clearInputBtn: "Golește",
+    emptyStateTitle: "Niciun CV introdus încă",
+    emptyStateDesc:
+      "Încarcă un fișier CV (PDF, DOCX, TXT), apasă unul dintre butoanele «Încarcă CV Exemplu» de mai sus sau lipește textul candidatului pentru a genera profilul, oferta de angajare și sarcinile de onboarding.",
+    readyToAnalyzeTitle: "Text CV pregătit pentru analiză",
+    readyToAnalyzeDesc:
+      "Apasă butonul «Analizează & Generează Onboarding» de mai sus pentru a extrage datele structurate, a verifica grila salarială și a pregăti oferta.",
     stepReviewTitle: "Revizuire Date & Pachet Generat Automat",
     fullName: "Nume Complet",
     email: "Email Corporativ",
