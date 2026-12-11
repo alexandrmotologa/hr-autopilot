@@ -462,9 +462,9 @@ export function createSeedState(): HrAppState {
         actorName: "HR Autopilot Engine",
         workflow: "leave",
         summaryEn:
-          "Parsed slash command leave request from Mihai Cojocaru (Sept 14-18, 5 working days). Verified 75% Sales coverage and queued as AUTO_ELIGIBLE.",
+          "Parsed slash command leave request from Mihai Cojocaru (Sept 14-18, 5 working days). Verified 75% Sales coverage and queued as Auto-eligible.",
         summaryRo:
-          "Cerere de concediu parsată din comandă rapidă pentru Mihai Cojocaru (14-18 sept, 5 zile lucrătoare). Acoperire Sales 75%, marcat AUTO_ELIGIBLE.",
+          "Cerere de concediu parsată din comandă rapidă pentru Mihai Cojocaru (14-18 sept, 5 zile lucrătoare). Acoperire Sales 75%, marcat Eligibil automat.",
         minutesSaved: 20,
       },
       {

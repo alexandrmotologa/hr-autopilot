@@ -11,7 +11,7 @@ export const ro: Dictionary = {
     directory: "Director & Politici",
   },
   header: {
-    aiFallback: "Reguli + NLP Fallback",
+    aiFallback: "Motor Deterministic",
     aiLive: "LLM Live Conectat",
     storageSupabase: "Supabase Cloud",
     storageLocal: "Sandbox Local",
@@ -30,7 +30,7 @@ export const ro: Dictionary = {
       "Serviciul AI extern nu a răspuns la timp. Continuăm automat pe motorul deterministic.",
     rateLimitDismiss: "Închide notificarea",
     skipToMain: "Sari la conținut",
-    resetDemo: "Reset Demo",
+    resetDemo: "Resetează Demo",
     resetDone: "Datele demo au fost resetate",
     demoGuide: "Ghid Demo",
     settings: "Setări",

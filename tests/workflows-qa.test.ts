@@ -57,7 +57,16 @@ describe("workflows, state mutations, ICS export & zero-hallucination QA", () =>
       "en"
     );
     expect(resDynamicWindow.answer).toContain("2026-09-21");
-    expect(resDynamicWindow.answer).toContain("AUTO_ELIGIBLE");
+    expect(resDynamicWindow.answer).toContain("Auto-eligible");
+
+    const resRoConflict = answerHrQuestion(
+      "Poate Vladislav să ia concediu 10-14 august?",
+      state,
+      "ro"
+    );
+    expect(resRoConflict.answer).toContain("Necesită revizuire manager");
+    expect(resRoConflict.factsUsed).toContain("Angajat: Vladislav Rusu");
+    expect(resRoConflict.factsUsed).toContain("Verdict: Necesită revizuire manager");
 
     const resRo = answerHrQuestion("Cine este în concediu de maternitate?", state, "ro");
     expect(resRo.answer).toContain("Natalia Gherasim");

@@ -11,6 +11,7 @@ import React, {
 } from "react";
 import { createSeedState } from "../data/seed";
 import { getDictionary, type Dictionary } from "../i18n";
+import { formatEngineLabel, formatVerdictLabel } from "../i18n/labels";
 import { RateLimitInfo } from "../ai/rate-limit";
 import {
   applyCompleteOffboarding,
@@ -473,7 +474,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         id: makeId("aud"),
         timestamp: now,
         actor: "AI_AUTOPILOT",
-        actorName: `HR Autopilot (${aiEngine})`,
+        actorName: `HR Autopilot (${formatEngineLabel(aiEngine, "ro")})`,
         workflow: "onboarding",
         summaryEn: `Extracted CV profile for ${employee.fullName} (${employee.role}, ${employee.monthlySalaryEur} EUR), drafted Offer Letter, and queued IT accounts.`,
         summaryRo: `Extras profil CV pentru ${employee.fullName} (${employee.role}, ${employee.monthlySalaryEur} EUR), redactat oferta de angajare și programat conturile IT.`,
@@ -593,8 +594,8 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         actor: "AI_AUTOPILOT",
         actorName: "HR Autopilot Leave Engine",
         workflow: "leave",
-        summaryEn: `Evaluated ${request.employeeName} leave (${request.startDate} to ${request.endDate}, ${request.businessDays} business days): ${request.verdict} (${request.coveragePercent}% dept coverage).`,
-        summaryRo: `Evaluat cererea ${request.employeeName} (${request.startDate} - ${request.endDate}, ${request.businessDays} zile lucrătoare): ${request.verdict} (acoperire ${request.coveragePercent}%).`,
+        summaryEn: `Evaluated ${request.employeeName} leave (${request.startDate} to ${request.endDate}, ${request.businessDays} business days): ${formatVerdictLabel(request.verdict, "en")} (${request.coveragePercent}% dept coverage).`,
+        summaryRo: `Evaluat cererea ${request.employeeName} (${request.startDate} - ${request.endDate}, ${request.businessDays} zile lucrătoare): ${formatVerdictLabel(request.verdict, "ro")} (acoperire ${request.coveragePercent}%).`,
         minutesSaved: 15,
       };
 
@@ -608,8 +609,8 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
               : "#ops-approvals",
         subject: `Leave Request: ${request.employeeName} (${request.startDate} - ${request.endDate})`,
         subjectRo: `Cerere concediu: ${request.employeeName} (${request.startDate} - ${request.endDate})`,
-        bodyPreview: `Verdict: ${request.verdict}. Coverage: ${request.coveragePercent}%. Overlaps: ${request.overlappingEmployeeNames.join(", ") || "None"}.`,
-        bodyPreviewRo: `Verdict: ${request.verdict}. Acoperire echipă: ${request.coveragePercent}%. Suprapuneri: ${request.overlappingEmployeeNames.join(", ") || "Niciuna"}.`,
+        bodyPreview: `Verdict: ${formatVerdictLabel(request.verdict, "en")}. Coverage: ${request.coveragePercent}%. Overlaps: ${request.overlappingEmployeeNames.join(", ") || "None"}.`,
+        bodyPreviewRo: `Verdict: ${formatVerdictLabel(request.verdict, "ro")}. Acoperire echipă: ${request.coveragePercent}%. Suprapuneri: ${request.overlappingEmployeeNames.join(", ") || "Niciuna"}.`,
         payloadJson: {
           requestId: request.id,
           employee: request.employeeName,

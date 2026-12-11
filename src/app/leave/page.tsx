@@ -16,6 +16,7 @@ import { evaluateLeaveRequest, LeaveEvaluationResult } from "@/lib/domain/leave-
 import { buildLeaveIcsContent } from "@/lib/domain/workflows";
 import { parseIsoDate } from "@/lib/domain/calendar";
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
+import { formatLeaveReason, humanizeEnumTokens } from "@/lib/i18n/labels";
 import { useHr } from "@/lib/storage/store";
 import {
   AiNoticeReason,
@@ -723,10 +724,12 @@ export default function LeavePage() {
                           {dict.leave.workingDays} · {dict.leave.coverageLabel}{" "}
                           {req.coveragePercent}%
                         </p>
-                        <p className="text-xs text-[#475569]">{req.reason}</p>
+                        <p className="text-xs text-[#475569]">
+                          {formatLeaveReason(req.reason, state.locale)}
+                        </p>
                         {req.decisionNote && (
                           <p className="text-xs font-medium text-[#B45309]">
-                            {req.decisionNote}
+                            {humanizeEnumTokens(req.decisionNote, state.locale)}
                           </p>
                         )}
                       </div>
@@ -754,9 +757,14 @@ export default function LeavePage() {
                                   requestId: req.id,
                                   decision: "rejected",
                                   decidedBy: managerLabel,
-                                  decisionNote: altSuggestion
-                                    ? `Suggested alternative: ${altSuggestion.startDate} - ${altSuggestion.endDate} (${altSuggestion.coveragePercent}% coverage)`
-                                    : "Declined due to team coverage conflict.",
+                                  decisionNote:
+                                    state.locale === "ro"
+                                      ? altSuggestion
+                                        ? `Alternativă propusă: ${altSuggestion.startDate} - ${altSuggestion.endDate} (acoperire ${altSuggestion.coveragePercent}%)`
+                                        : "Respins din cauza suprapunerii din departament."
+                                      : altSuggestion
+                                        ? `Suggested alternative: ${altSuggestion.startDate} - ${altSuggestion.endDate} (${altSuggestion.coveragePercent}% coverage)`
+                                        : "Declined due to team coverage conflict.",
                                 })
                               }
                               className="rounded-lg border border-rose-200 bg-[#FFF1F2] px-3 py-1.5 text-xs font-medium text-[#BE123C] hover:bg-rose-100 active:scale-[0.98] whitespace-nowrap shrink-0"

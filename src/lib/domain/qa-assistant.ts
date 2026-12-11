@@ -1,5 +1,10 @@
 import { HrAppState, Locale } from "../storage/types";
 import { parseLeaveFallback } from "../ai/fallback";
+import {
+  formatEmployeeStatusLabel,
+  formatVerdictLabel,
+  humanizeFactTag,
+} from "../i18n/labels";
 import { evaluateLeaveRequest } from "./leave-engine";
 import { calculateLiquidation } from "./liquidation";
 
@@ -60,7 +65,9 @@ export function answerHrQuestion(
           locale === "ro"
             ? "În acest moment niciun angajat nu este înregistrat în concediu de maternitate."
             : "No employees are currently recorded on maternity leave.",
-        factsUsed: ["employees.status"],
+        factsUsed: [
+          locale === "ro" ? "Maternitate: niciun angajat" : "Maternity leave: none",
+        ],
       };
     }
     const names = onMaternity.map((e) => `${e.fullName} (${e.role})`).join(", ");
@@ -69,7 +76,9 @@ export function answerHrQuestion(
         locale === "ro"
           ? `În concediu de maternitate: ${names}. Fluxurile operaționale sunt preluate de HR Autopilot cu aprobare umană din partea managerilor.`
           : `Currently on maternity leave: ${names}. Routine HR workflows run through HR Autopilot with manager sign-off gates.`,
-      factsUsed: onMaternity.map((e) => `${e.fullName}: ${e.status}`),
+      factsUsed: onMaternity.map(
+        (e) => `${e.fullName}: ${formatEmployeeStatusLabel(e.status, locale)}`
+      ),
     };
   }
 
@@ -110,16 +119,18 @@ export function answerHrQuestion(
         : ` Conflict-free alternative: ${alt.startDate} to ${alt.endDate} (${alt.coveragePercent}% coverage).`
       : "";
 
+    const verdictLabel = formatVerdictLabel(evalRes.verdict, locale);
+
     return {
       answer:
         locale === "ro"
-          ? `Pentru ${target.fullName} (${target.department}) în ${parsedWindow.startDate} .. ${parsedWindow.endDate}: ${evalRes.businessDays} zile lucrătoare, suprapuneri cu ${overlaps}, acoperire echipă ${evalRes.coveragePercent}% (prag ${evalRes.thresholdPercent}%). Verdict: ${evalRes.verdict}.${altNote}`
-          : `For ${target.fullName} (${target.department}) on ${parsedWindow.startDate} to ${parsedWindow.endDate}: ${evalRes.businessDays} working days, overlaps with ${overlaps}, team coverage drops to ${evalRes.coveragePercent}% (threshold ${evalRes.thresholdPercent}%). Verdict: ${evalRes.verdict}.${altNote}`,
+          ? `Pentru ${target.fullName} (${target.department}) în ${parsedWindow.startDate} .. ${parsedWindow.endDate}: ${evalRes.businessDays} zile lucrătoare, suprapuneri cu ${overlaps}, acoperire echipă ${evalRes.coveragePercent}% (prag ${evalRes.thresholdPercent}%). Verdict: ${verdictLabel}.${altNote}`
+          : `For ${target.fullName} (${target.department}) on ${parsedWindow.startDate} to ${parsedWindow.endDate}: ${evalRes.businessDays} working days, overlaps with ${overlaps}, team coverage drops to ${evalRes.coveragePercent}% (threshold ${evalRes.thresholdPercent}%). Verdict: ${verdictLabel}.${altNote}`,
       factsUsed: [
-        `employee=${target.fullName}`,
-        `window=${parsedWindow.startDate}..${parsedWindow.endDate}`,
-        `coverage=${evalRes.coveragePercent}%`,
-        `verdict=${evalRes.verdict}`,
+        humanizeFactTag(`employee=${target.fullName}`, locale),
+        humanizeFactTag(`window=${parsedWindow.startDate}..${parsedWindow.endDate}`, locale),
+        humanizeFactTag(`coverage=${evalRes.coveragePercent}%`, locale),
+        humanizeFactTag(`verdict=${evalRes.verdict}`, locale),
       ],
     };
   }
@@ -141,9 +152,9 @@ export function answerHrQuestion(
           ? `Estimare lichidare pentru ${target.fullName} (ultima zi 2026-08-14): salariu ${liq.monthlySalaryEur} EUR, tarif zilnic ${liq.dailyRateEur} EUR, ${liq.unusedLeaveDays} zile concediu nefolosite = ${liq.unusedLeavePayoutEur} EUR, total de plată ${liq.totalSettlementEur} EUR.`
           : `Liquidation estimate for ${target.fullName} (last day 2026-08-14): base salary ${liq.monthlySalaryEur} EUR, daily rate ${liq.dailyRateEur} EUR, ${liq.unusedLeaveDays} unused leave days = ${liq.unusedLeavePayoutEur} EUR, total gross settlement ${liq.totalSettlementEur} EUR.`,
       factsUsed: [
-        `salary=${liq.monthlySalaryEur} EUR`,
-        `dailyDivisor=${state.policy.dailyDivisor}`,
-        `totalSettlement=${liq.totalSettlementEur} EUR`,
+        humanizeFactTag(`salary=${liq.monthlySalaryEur} EUR`, locale),
+        humanizeFactTag(`dailyDivisor=${state.policy.dailyDivisor}`, locale),
+        humanizeFactTag(`totalSettlement=${liq.totalSettlementEur} EUR`, locale),
       ],
     };
   }
@@ -164,21 +175,25 @@ export function answerHrQuestion(
         locale === "ro"
           ? `${employee.fullName} are alocate: echipamente [${hw || "niciunul"}] și accese IT [${tools}].`
           : `${employee.fullName} has assigned hardware [${hw || "none"}] and IT systems [${tools}].`,
-      factsUsed: [`employee=${employee.fullName}`, `hardwareCount=${employee.hardware.length}`],
+      factsUsed: [
+        humanizeFactTag(`employee=${employee.fullName}`, locale),
+        humanizeFactTag(`hardwareCount=${employee.hardware.length}`, locale),
+      ],
     };
   }
 
   // 5. Specific employee leave balance / general lookup
   if (employee) {
+    const statusLabel = formatEmployeeStatusLabel(employee.status, locale);
     return {
       answer:
         locale === "ro"
-          ? `${employee.fullName} (${employee.role}, ${employee.department}) are ${employee.annualLeaveRemaining} zile de concediu rămase din ${employee.annualLeaveTotal} zile anuale. Status curent: ${employee.status}.`
-          : `${employee.fullName} (${employee.role}, ${employee.department}) has ${employee.annualLeaveRemaining} annual leave days remaining out of ${employee.annualLeaveTotal}. Current status: ${employee.status}.`,
+          ? `${employee.fullName} (${employee.role}, ${employee.department}) are ${employee.annualLeaveRemaining} zile de concediu rămase din ${employee.annualLeaveTotal} zile anuale. Status curent: ${statusLabel}.`
+          : `${employee.fullName} (${employee.role}, ${employee.department}) has ${employee.annualLeaveRemaining} annual leave days remaining out of ${employee.annualLeaveTotal}. Current status: ${statusLabel}.`,
       factsUsed: [
-        `employee=${employee.fullName}`,
-        `remaining=${employee.annualLeaveRemaining}`,
-        `status=${employee.status}`,
+        humanizeFactTag(`employee=${employee.fullName}`, locale),
+        humanizeFactTag(`remaining=${employee.annualLeaveRemaining}`, locale),
+        humanizeFactTag(`status=${employee.status}`, locale),
       ],
     };
   }
@@ -187,7 +202,10 @@ export function answerHrQuestion(
   if (qNorm.includes("pending") || qNorm.includes("aprob") || qNorm.includes("coada")) {
     const pending = state.leaveRequests.filter((r) => r.status === "pending");
     const list = pending
-      .map((p) => `${p.employeeName} (${p.startDate}..${p.endDate}, ${p.verdict})`)
+      .map(
+        (p) =>
+          `${p.employeeName} (${p.startDate}..${p.endDate}, ${formatVerdictLabel(p.verdict, locale)})`
+      )
       .join("; ");
     return {
       answer:
@@ -198,7 +216,7 @@ export function answerHrQuestion(
           : pending.length > 0
             ? `There are ${pending.length} pending leave requests: ${list}.`
             : "There are no pending leave requests.",
-      factsUsed: [`pendingCount=${pending.length}`],
+      factsUsed: [humanizeFactTag(`pendingCount=${pending.length}`, locale)],
     };
   }
 
@@ -213,9 +231,12 @@ export function answerHrQuestion(
         ? `Politica ${state.policy.companyName}: ${state.policy.annualLeaveStandardDays} zile concediu/an, prag minim acoperire echipă ${state.policy.coverageWarningThresholdPercent}%, divizor lichidare ${state.policy.dailyDivisor} zile/lună, perioadă de probă ${state.policy.probationDays} zile. Echipa curentă: ${activeCount} activi, ${maternityCount} în concediu de maternitate.`
         : `${state.policy.companyName} policy: ${state.policy.annualLeaveStandardDays} annual leave days/year, ${state.policy.coverageWarningThresholdPercent}% minimum team coverage threshold, ${state.policy.dailyDivisor} working days/month liquidation divisor, ${state.policy.probationDays}-day probation. Headcount: ${activeCount} active, ${maternityCount} on maternity leave.`,
     factsUsed: [
-      `active=${activeCount}`,
-      `annualLeaveStandard=${state.policy.annualLeaveStandardDays}`,
-      `coverageThreshold=${state.policy.coverageWarningThresholdPercent}%`,
+      humanizeFactTag(`active=${activeCount}`, locale),
+      humanizeFactTag(`annualLeaveStandard=${state.policy.annualLeaveStandardDays}`, locale),
+      humanizeFactTag(
+        `coverageThreshold=${state.policy.coverageWarningThresholdPercent}%`,
+        locale
+      ),
     ],
   };
 }

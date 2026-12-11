@@ -27,9 +27,12 @@ export default function OffboardingPage() {
   const [selectedEmpId, setSelectedEmpId] = useState(defaultEmpId);
   const [reason, setReason] = useState<TerminationReason>("resignation");
   const [lastWorkingDay, setLastWorkingDay] = useState("2026-08-14");
-  const [notes, setNotes] = useState(
-    "Active pipeline accounts handed over to Igor Sava (Head of Sales)."
-  );
+  const [notes, setNotes] = useState("");
+  const effectiveNotes =
+    notes ||
+    (state.locale === "ro"
+      ? "Transfer clienți și conturi active către Igor Sava (Head of Sales)."
+      : "Active pipeline accounts handed over to Igor Sava (Head of Sales).");
   const [aiDraftNote, setAiDraftNote] = useState<string | null>(null);
   const [drafting, setDrafting] = useState(false);
   const [humanChecked, setHumanChecked] = useState<Record<string, boolean>>({});
@@ -77,12 +80,12 @@ export default function OffboardingPage() {
       employee: selectedEmployee,
       reason,
       liquidation,
-      notes: aiDraftNote ? `${notes}\n\n${aiDraftNote}` : notes,
+      notes: aiDraftNote ? `${effectiveNotes}\n\n${aiDraftNote}` : effectiveNotes,
       policy: state.policy,
       locale: state.locale,
     });
     return base;
-  }, [selectedEmployee, liquidation, reason, notes, aiDraftNote, state.policy, state.locale]);
+  }, [selectedEmployee, liquidation, reason, effectiveNotes, aiDraftNote, state.policy, state.locale]);
 
   const handleGenerateDraft = async () => {
     if (!selectedEmployee || !liquidation) return;
@@ -99,7 +102,7 @@ export default function OffboardingPage() {
           lastWorkingDay,
           unusedLeaveDays: liquidation.unusedLeaveDays,
           totalSettlementEur: liquidation.totalSettlementEur,
-          notes,
+          notes: effectiveNotes,
         }),
       });
       const json = (await res.json()) as {
@@ -242,7 +245,7 @@ export default function OffboardingPage() {
                   <textarea
                     id="off-notes"
                     rows={2}
-                    value={notes}
+                    value={effectiveNotes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder={dict.offboarding.notesPlaceholder}
                     className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-[#0F172A]"

@@ -13,6 +13,7 @@ import {
 import { evaluateLeaveRequest } from "../domain/leave-engine";
 import { calculateLiquidation } from "../domain/liquidation";
 import { answerHrQuestion } from "../domain/qa-assistant";
+import { humanizeEnumTokens, humanizeFactTag } from "../i18n/labels";
 import { parseCandidateFallback, parseLeaveFallback } from "./fallback";
 import { consumeAiRateLimit, RateLimitInfo } from "./rate-limit";
 
@@ -552,6 +553,11 @@ export async function answerHrWithAi(
   const systemPrompt = `You are the NordicSoft HR Operations Assistant.
 Answer strictly using ONLY the JSON live company data provided below. Never invent employees, dates, salaries, or rules.
 Reply in ${locale === "ro" ? "Romanian" : "English"}. Keep the answer concise (2-4 sentences).
+In both "answer" and "factsUsed", write natural localized labels (e.g. ${
+    locale === "ro"
+      ? '"Angajat: Vladislav Rusu", "Acoperire: 40%", "Verdict: Necesită revizuire manager"'
+      : '"Employee: Vladislav Rusu", "Coverage: 40%", "Verdict: Needs manager review"'
+  }). NEVER output raw code enums or snake_case keys like NEEDS_MANAGER_REVIEW, AUTO_ELIGIBLE, on_maternity_leave, or employee=Name.
 Return strictly JSON: { "answer": string, "factsUsed": string[] }`;
 
   try {
@@ -561,10 +567,13 @@ Return strictly JSON: { "answer": string, "factsUsed": string[] }`;
       JSON.stringify({ question, context: groundedContext }),
       qaSchema
     );
-    const facts = res.factsUsed ?? [];
+    const rawFacts = res.factsUsed ?? [];
+    const localizedFacts = (rawFacts.length > 0 ? rawFacts : deterministic.factsUsed).map((f) =>
+      humanizeFactTag(f, locale)
+    );
     return {
-      answer: res.answer,
-      factsUsed: facts.length > 0 ? facts : deterministic.factsUsed,
+      answer: humanizeEnumTokens(res.answer, locale),
+      factsUsed: localizedFacts,
       engine: resolved.engine,
       rateLimitInfo: rateLimitInfo ?? undefined,
     };

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, FileText, ListChecks, Sparkles, Upload } from "lucide-react";
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { CANDIDATE_PRESETS } from "@/lib/data/seed";
+import { formatContractTypeLabel, formatEngineLabel } from "@/lib/i18n/labels";
 import {
   buildOfferLetterText,
   buildOnboardingTasks,
@@ -340,7 +341,7 @@ export default function OnboardingPage() {
                 {dict.onboarding.stepReviewTitle}
               </h2>
               <span className="font-mono-tabular rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-[#475569] whitespace-nowrap shrink-0">
-                {dict.onboarding.engineTag}: {engineUsed}
+                {dict.onboarding.engineTag}: {formatEngineLabel(engineUsed, state.locale)}
               </span>
             </div>
 
@@ -425,8 +426,12 @@ export default function OnboardingPage() {
                   }
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
                 >
-                  <option value="Full-Time CIM">Full-Time CIM</option>
-                  <option value="B2B Contractor">B2B Contractor</option>
+                  <option value="Full-Time CIM">
+                    {formatContractTypeLabel("Full-Time CIM", state.locale)}
+                  </option>
+                  <option value="B2B Contractor">
+                    {formatContractTypeLabel("B2B Contractor", state.locale)}
+                  </option>
                 </select>
               </div>
 

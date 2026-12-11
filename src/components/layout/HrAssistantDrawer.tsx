@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2, MessageCircleQuestion, Send, X } from "lucide-react";
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { answerHrQuestion } from "@/lib/domain/qa-assistant";
+import { formatEngineLabel, humanizeEnumTokens, humanizeFactTag } from "@/lib/i18n/labels";
 import { useHr } from "@/lib/storage/store";
 import { AiNoticeReason } from "@/lib/storage/types";
 
@@ -174,10 +175,12 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
               <div className="flex items-start justify-between gap-2">
                 <p className="font-medium text-[#0F172A]">{turn.question}</p>
                 <span className="font-mono-tabular rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-500 whitespace-nowrap shrink-0">
-                  {turn.engine}
+                  {formatEngineLabel(turn.engine, state.locale)}
                 </span>
               </div>
-              <p className="mt-1.5 leading-relaxed text-[#334155]">{turn.answer}</p>
+              <p className="mt-1.5 leading-relaxed text-[#334155]">
+                {humanizeEnumTokens(turn.answer, state.locale)}
+              </p>
               {turn.factsUsed.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <span className="text-[11px] font-medium text-slate-500">
@@ -188,7 +191,7 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
                       key={fact}
                       className="font-mono-tabular rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-600"
                     >
-                      {fact}
+                      {humanizeFactTag(fact, state.locale)}
                     </span>
                   ))}
                 </div>
