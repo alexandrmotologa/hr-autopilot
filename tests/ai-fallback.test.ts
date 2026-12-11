@@ -24,6 +24,21 @@ describe("deterministic AI fallback parsers (EN & RO)", () => {
     expect(singleLine.fullName).toBe("Maria Popescu");
     expect(singleLine.skills).toContain("Go");
 
+    const roCv = parseCandidateFallback(`Nume complet: Ion Cebotari
+Rol: Specialist Vânzări B2B
+Departament: Vânzări
+Salariu dorit: 1850 euro
+Disponibil din: 15 septembrie
+Contract: Normă întreagă
+Competențe: HubSpot, Google Ads, Negociere`);
+    expect(roCv.fullName).toBe("Ion Cebotari");
+    expect(roCv.department).toBe("Sales & Growth");
+    expect(roCv.monthlySalaryEur).toBe(1850);
+    expect(roCv.startDate).toBe("2026-09-15");
+    expect(roCv.contractType).toBe("Full-Time CIM");
+    expect(roCv.skills).toContain("HubSpot");
+    expect(roCv.skills).not.toContain("Go");
+
     const bogdan = parseCandidateFallback(CANDIDATE_PRESETS[2].rawText);
     expect(bogdan.fullName).toBe("Bogdan Vieru");
     expect(bogdan.department).toBe("Operations & Finance");

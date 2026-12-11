@@ -97,11 +97,16 @@ function toCorporateEmail(fullName: string): string {
 }
 
 function inferDepartment(text: string): Department {
-  const lower = text.toLowerCase();
+  const lower = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
   if (
     lower.includes("sales") ||
+    lower.includes("vanzar") ||
     lower.includes("marketing") ||
     lower.includes("growth") ||
+    lower.includes("crester") ||
     lower.includes("hubspot") ||
     lower.includes("bdr") ||
     lower.includes("account executive")
@@ -110,12 +115,17 @@ function inferDepartment(text: string): Department {
   }
   if (
     lower.includes("operations") ||
+    lower.includes("operatiun") ||
     lower.includes("finance") ||
+    lower.includes("finant") ||
+    lower.includes("contabil") ||
     lower.includes("support") ||
+    lower.includes("suport") ||
     lower.includes("intercom") ||
     lower.includes("hr ") ||
+    lower.includes("resurse umane") ||
     lower.includes("payroll") ||
-    lower.includes("operațiuni")
+    lower.includes("salariz")
   ) {
     return "Operations & Finance";
   }
@@ -169,10 +179,12 @@ export function parseCandidateFallback(rawText: string): ParsedCandidate {
   // 1. Name extraction
   let fullName = "New Candidate";
   const nameLine = lines.find((l) =>
-    /^(candidate|name|nume|recruiter note)\s*:/i.test(l)
+    /^(candidate|candidat|name|nume complet|nume|recruiter note|notă)\s*:/i.test(l)
   );
   if (nameLine) {
-    fullName = nameLine.replace(/^(candidate|name|nume|recruiter note)\s*:/i, "").trim();
+    fullName = nameLine
+      .replace(/^(candidate|candidat|name|nume complet|nume|recruiter note|notă)\s*:/i, "")
+      .trim();
   } else if (lines[0]) {
     fullName = lines[0]
       .replace(/\s*[-|]\s*LinkedIn.*$/i, "")
@@ -186,20 +198,25 @@ export function parseCandidateFallback(rawText: string): ParsedCandidate {
 
   // 2. Role extraction
   const roleLine = lines.find((l) =>
-    /^(target role|role|position|funcție|functie|rol)\s*:/i.test(l)
+    /^(target role|role|position|post|funcție|functie|rol)\s*:/i.test(l)
   );
   let role = roleLine
-    ? roleLine.replace(/^(target role|role|position|funcție|functie|rol)\s*:/i, "").trim()
+    ? roleLine
+        .replace(/^(target role|role|position|post|funcție|functie|rol)\s*:/i, "")
+        .trim()
     : "";
   if (!role) {
     if (/marketing/i.test(rawText)) role = "Performance Marketing Specialist";
-    else if (/support/i.test(rawText)) role = "Junior Support & QA Specialist";
+    else if (/sales|vânzări|vanzari/i.test(rawText)) role = "Account Executive / Sales Specialist";
+    else if (/support|suport/i.test(rawText)) role = "Junior Support & QA Specialist";
     else if (/qa|test/i.test(rawText)) role = "QA Automation Engineer";
+    else if (/devops|sre|kubernetes/i.test(rawText)) role = "DevOps & Infrastructure Engineer";
+    else if (/finance|finanțe|finante|contabil/i.test(rawText)) role = "Finance & Operations Specialist";
     else role = "Full-Stack TypeScript Developer";
   }
 
   // 3. Department extraction
-  const deptLine = lines.find((l) => /^(department|team|departament|echipă)\s*:/i.test(l));
+  const deptLine = lines.find((l) => /^(department|team|departament|echipă|echipa)\s*:/i.test(l));
   const department = deptLine
     ? inferDepartment(deptLine)
     : inferDepartment(`${role} ${rawText}`);
@@ -207,7 +224,9 @@ export function parseCandidateFallback(rawText: string): ParsedCandidate {
   // 4. Salary extraction
   let monthlySalaryEur =
     department === "Engineering" ? 2700 : department === "Sales & Growth" ? 1900 : 1400;
-  const salaryMatch = rawText.match(/(\d[\d\s,.]{2,7})\s*(eur|€|euro)/i);
+  const salaryMatch =
+    rawText.match(/(\d[\d\s,.]{2,7})\s*(eur|€|euro)/i) ??
+    rawText.match(/(?:salariu|salary|remunerare)[^\d]{0,18}(\d[\d\s,.]{2,7})/i);
   if (salaryMatch) {
     const parsedNum = Number(salaryMatch[1].replace(/[\s,.]/g, ""));
     if (Number.isFinite(parsedNum) && parsedNum >= 500 && parsedNum <= 25000) {
@@ -217,7 +236,9 @@ export function parseCandidateFallback(rawText: string): ParsedCandidate {
 
   // 5. Start Date extraction
   const startLine = lines.find((l) =>
-    /(start date|available start|earliest start|data de început|inceput)/i.test(l)
+    /(start date|available start|earliest start|data de început|data începerii|inceput|disponibil|angajare)/i.test(
+      l
+    )
   );
   const startDate =
     (startLine && parseDateToken(startLine)) ||
@@ -225,7 +246,10 @@ export function parseCandidateFallback(rawText: string): ParsedCandidate {
     "2026-09-01";
 
   // 6. Contract type (give explicit Full-Time / CIM precedence over incidental B2B domain mentions)
-  const hasExplicitFullTime = /\b(full[\s-]?time|cim|permanent employee|angajat)\b/i.test(rawText);
+  const hasExplicitFullTime =
+    /\b(full[\s-]?time|cim|permanent employee|angajat)\b|norm[ăa]\s+[îi]ntreag[ăa]|contract\s+individual/i.test(
+      rawText
+    );
   const contractType: ContractType =
     !hasExplicitFullTime && /\b(b2b|contractor|pfa|srl)\b/i.test(rawText)
       ? "B2B Contractor"
@@ -236,10 +260,12 @@ export function parseCandidateFallback(rawText: string): ParsedCandidate {
 
   // 8. Skills
   const skillSet = new Set<string>();
-  const skillsLine = lines.find((l) => /^(skills|core skills|competențe|competente)\s*:/i.test(l));
+  const skillsLine = lines.find((l) =>
+    /^(skills|core skills|competențe|competente|abilități|abilitati|tehnologii)\s*:/i.test(l)
+  );
   if (skillsLine) {
     const rawItems = skillsLine
-      .replace(/^(skills|core skills|competențe|competente)\s*:/i, "")
+      .replace(/^(skills|core skills|competențe|competente|abilități|abilitati|tehnologii)\s*:/i, "")
       .split(/[,;/]+/)
       .map((s) => s.trim())
       .filter((s) => s.length >= 2 && s.length <= 36);

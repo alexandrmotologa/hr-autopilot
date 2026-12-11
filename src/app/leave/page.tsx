@@ -179,6 +179,14 @@ export default function LeavePage() {
     return groups;
   }, [state.leaveRequests]);
 
+  const outsideWindowLeaves = useMemo(() => {
+    return state.leaveRequests.filter(
+      (req) =>
+        req.status !== "rejected" &&
+        (req.endDate < "2026-08-01" || req.startDate > "2026-09-30")
+    );
+  }, [state.leaveRequests]);
+
   return (
     <div className="space-y-6">
       {/* Header + Mode Switch */}
@@ -527,10 +535,11 @@ export default function LeavePage() {
 
         {/* Desktop 61-day horizontal timeline */}
         <div className="hidden md:block overflow-x-auto">
-          <div className="min-w-[680px] space-y-3">
-            <div className="grid grid-cols-12 text-xs font-medium text-[#475569] border-b border-slate-200 pb-1.5">
-              <div className="col-span-3">{dict.onboarding.department}</div>
-              <div className="col-span-9 grid grid-cols-2">
+          <div className="min-w-[720px] space-y-3">
+            <div className="grid grid-cols-12 text-xs font-medium text-[#475569] border-b border-slate-200 pb-1.5 gap-3">
+              <div className="col-span-2">{dict.onboarding.department}</div>
+              <div className="col-span-4">{dict.leave.employeeSelect} · {dict.leave.parsedDates}</div>
+              <div className="col-span-6 grid grid-cols-2">
                 <span>{dict.leave.calendarMonthAug}</span>
                 <span>{dict.leave.calendarMonthSep}</span>
               </div>
@@ -540,13 +549,15 @@ export default function LeavePage() {
               (dept) => {
                 const items = timelineLeavesByDept[dept];
                 return (
-                  <div key={dept} className="grid grid-cols-12 items-start gap-2 py-1">
-                    <div className="col-span-3 text-xs font-semibold text-[#0F172A] pt-1">
+                  <div key={dept} className="grid grid-cols-12 items-start gap-3 py-1">
+                    <div className="col-span-2 text-xs font-semibold text-[#0F172A] pt-1">
                       {dept}
                     </div>
-                    <div className="col-span-9 space-y-1.5">
+                    <div className="col-span-10 space-y-1.5">
                       {items.length === 0 ? (
-                        <div className="h-6 rounded border border-dashed border-slate-200 bg-slate-50/50" />
+                        <div className="flex h-7 items-center rounded border border-dashed border-slate-200 bg-slate-50/50 px-3 text-xs text-slate-400">
+                          {dict.leave.noOverlap}
+                        </div>
                       ) : (
                         items.map((req) => {
                           const startOff = Math.max(0, dayOffsetInAugSep(req.startDate));
@@ -556,30 +567,40 @@ export default function LeavePage() {
                           );
                           const leftPct = (startOff / TIMELINE_DAYS) * 100;
                           const widthPct = Math.max(
-                            6,
+                            4,
                             ((endOff - startOff + 1) / TIMELINE_DAYS) * 100
                           );
                           return (
                             <div
                               key={req.id}
-                              className="relative h-7 rounded bg-slate-100 border border-slate-200/80"
+                              className="grid grid-cols-10 items-center gap-3"
                             >
-                              <div
-                                style={{
-                                  left: `${leftPct}%`,
-                                  width: `${Math.min(100 - leftPct, widthPct)}%`,
-                                }}
-                                title={`${req.employeeName}: ${req.startDate} .. ${req.endDate}`}
-                                className={`absolute top-0.5 bottom-0.5 flex items-center overflow-hidden rounded px-2 text-[11px] font-medium text-white ${
-                                  req.status === "approved"
-                                    ? "bg-[#059669]"
-                                    : "bg-[#D97706]"
-                                }`}
-                              >
-                                <span className="truncate">
-                                  {req.employeeName.split(" ")[0]} ({req.startDate.slice(5)}..
-                                  {req.endDate.slice(5)})
+                              <div className="col-span-4 flex items-center justify-between gap-2 rounded border border-slate-200 bg-white px-2.5 py-1 text-xs">
+                                <span className="font-medium text-[#0F172A] truncate">
+                                  {req.employeeName}
                                 </span>
+                                <span className="font-mono-tabular text-[11px] font-medium text-[#475569] whitespace-nowrap shrink-0">
+                                  {req.startDate.slice(5)} .. {req.endDate.slice(5)} ({req.businessDays}
+                                  {state.locale === "ro" ? "z" : "d"})
+                                </span>
+                              </div>
+                              <div className="col-span-6 relative h-7 rounded bg-slate-100 border border-slate-200/80">
+                                <div
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute top-0 bottom-0 left-[50.8%] w-px bg-slate-300/80"
+                                />
+                                <div
+                                  style={{
+                                    left: `${leftPct}%`,
+                                    width: `${Math.min(100 - leftPct, widthPct)}%`,
+                                  }}
+                                  title={`${req.employeeName}: ${req.startDate} .. ${req.endDate}`}
+                                  className={`absolute top-1 bottom-1 rounded ${
+                                    req.status === "approved"
+                                      ? "bg-[#047857]"
+                                      : "bg-[#D97706]"
+                                  }`}
+                                />
                               </div>
                             </div>
                           );
@@ -589,6 +610,29 @@ export default function LeavePage() {
                   </div>
                 );
               }
+            )}
+
+            {outsideWindowLeaves.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5 text-xs text-[#475569]">
+                <span className="font-medium text-[#0F172A]">
+                  {state.locale === "ro" ? "Alte perioade:" : "Other dates:"}
+                </span>
+                {outsideWindowLeaves.map((req) => (
+                  <span
+                    key={req.id}
+                    className={`font-mono-tabular inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                      req.status === "approved"
+                        ? "border-emerald-200 bg-[#ECFDF5] text-[#047857]"
+                        : "border-amber-200 bg-[#FFFBEB] text-[#B45309]"
+                    }`}
+                  >
+                    <span>{req.employeeName}:</span>
+                    <span>
+                      {req.startDate} .. {req.endDate}
+                    </span>
+                  </span>
+                ))}
+              </div>
             )}
           </div>
         </div>

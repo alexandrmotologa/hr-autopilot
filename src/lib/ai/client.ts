@@ -286,6 +286,7 @@ export async function extractCandidateWithAi(
   }
 
   const systemPrompt = `You are an HR data extraction parser for NordicSoft Operations (domain @nordicsoft.md).
+The input CV or notes may be written in Romanian or English; extract cleanly and preserve proper Romanian diacritics in names/roles.
 Today is ${new Date().toISOString().slice(0, 10)}.
 Extract strictly valid JSON matching:
 {
