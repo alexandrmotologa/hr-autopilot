@@ -456,7 +456,7 @@ export const en: Dictionary = {
     humanGateTitle: "Final Exit Sign-Off",
     humanGateWarning:
       "Confirm all hardware returns and signed handover checks before finalizing.",
-    finalizeBtn: "Finalize Offboarding & Schedule Revocations",
+    finalizeBtn: "Finalize Offboarding",
     finalizedBanner:
       "Offboarding finalized. Employee archived, IT revocations queued, and Finance notified.",
     noActiveEmployees: "All demo employees have been offboarded. Reset demo data to test again.",

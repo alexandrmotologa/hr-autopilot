@@ -15,6 +15,14 @@ describe("deterministic AI fallback parsers (EN & RO)", () => {
     expect(maria.fullName).toBe("Maria Cazacu");
     expect(maria.department).toBe("Sales & Growth");
     expect(maria.monthlySalaryEur).toBe(1950);
+    expect(maria.contractType).toBe("Full-Time CIM");
+    expect(maria.skills).not.toContain("Go");
+
+    const singleLine = parseCandidateFallback(
+      "Maria Popescu, Go & PostgreSQL Engineer, 2800 EUR, start 2026-09-01"
+    );
+    expect(singleLine.fullName).toBe("Maria Popescu");
+    expect(singleLine.skills).toContain("Go");
 
     const bogdan = parseCandidateFallback(CANDIDATE_PRESETS[2].rawText);
     expect(bogdan.fullName).toBe("Bogdan Vieru");

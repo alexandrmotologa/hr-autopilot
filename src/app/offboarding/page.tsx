@@ -342,9 +342,11 @@ export default function OffboardingPage() {
                   .map((task) => (
                     <div
                       key={task.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-[#ECFDF5]/60 px-3 py-2 text-xs text-[#0F172A]"
+                      className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-emerald-200 bg-[#ECFDF5]/60 px-3 py-2 text-xs text-[#0F172A] sm:flex-nowrap sm:items-center"
                     >
-                      <span>{state.locale === "ro" ? task.titleRo : task.titleEn}</span>
+                      <span className="min-w-0 break-words">
+                        {state.locale === "ro" ? task.titleRo : task.titleEn}
+                      </span>
                       <HitlBadge variant="auto" />
                     </div>
                   ))}

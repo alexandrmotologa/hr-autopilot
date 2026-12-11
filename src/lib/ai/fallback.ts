@@ -151,6 +151,15 @@ function parseDateToken(raw: string, defaultYear = 2026): string | null {
   return null;
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasSkillToken(rawText: string, skill: string): boolean {
+  const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegex(skill.toLowerCase())}([^a-z0-9]|$)`);
+  return pattern.test(rawText.toLowerCase());
+}
+
 export function parseCandidateFallback(rawText: string): ParsedCandidate {
   const lines = rawText
     .split(/\r?\n/)
@@ -173,6 +182,7 @@ export function parseCandidateFallback(rawText: string): ParsedCandidate {
   if (fullName.split(/\s+/).length > 4) {
     fullName = fullName.split(/\s+/).slice(0, 2).join(" ");
   }
+  fullName = fullName.replace(/[,;:\-.]+$/, "").trim() || "New Candidate";
 
   // 2. Role extraction
   const roleLine = lines.find((l) =>
@@ -214,10 +224,12 @@ export function parseCandidateFallback(rawText: string): ParsedCandidate {
     parseDateToken(rawText) ||
     "2026-09-01";
 
-  // 6. Contract type
-  const contractType: ContractType = /\b(b2b|contractor|pfa|srl)\b/i.test(rawText)
-    ? "B2B Contractor"
-    : "Full-Time CIM";
+  // 6. Contract type (give explicit Full-Time / CIM precedence over incidental B2B domain mentions)
+  const hasExplicitFullTime = /\b(full[\s-]?time|cim|permanent employee|angajat)\b/i.test(rawText);
+  const contractType: ContractType =
+    !hasExplicitFullTime && /\b(b2b|contractor|pfa|srl)\b/i.test(rawText)
+      ? "B2B Contractor"
+      : "Full-Time CIM";
 
   // 7. Email (convert personal contact to corporate suggestion or keep corporate)
   const email = toCorporateEmail(fullName);
@@ -234,7 +246,7 @@ export function parseCandidateFallback(rawText: string): ParsedCandidate {
     for (const item of rawItems) skillSet.add(item);
   }
   for (const known of KNOWN_SKILLS) {
-    if (rawText.toLowerCase().includes(known.toLowerCase())) {
+    if (hasSkillToken(rawText, known)) {
       skillSet.add(known);
     }
   }
