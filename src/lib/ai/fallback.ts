@@ -5,7 +5,7 @@ import {
   ParsedCandidate,
   ParsedLeaveInput,
 } from "../storage/types";
-import { addBusinessDays } from "../domain/calendar";
+import { addBusinessDays, addDaysIso, formatIsoDate } from "../domain/calendar";
 
 const MONTH_MAP: Record<string, number> = {
   jan: 1,
@@ -269,7 +269,67 @@ export function parseCandidateFallback(rawText: string): ParsedCandidate {
   };
 }
 
-export function parseLeaveFallback(rawText: string): ParsedLeaveInput {
+const WEEKDAY_MAP: Record<string, number> = {
+  monday: 1,
+  luni: 1,
+  tuesday: 2,
+  marti: 2,
+  wednesday: 3,
+  miercuri: 3,
+  thursday: 4,
+  joi: 4,
+  friday: 5,
+  vineri: 5,
+};
+
+function resolveRelativeLeaveRange(
+  normalized: string,
+  refIso: string
+): { startDate: string; endDate: string } | null {
+  const durMatch = normalized.match(/(\d{1,2})\s*(days|day|zile|zi)/);
+  const requestedDays = durMatch ? Math.min(20, Math.max(1, Number(durMatch[1]))) : null;
+
+  const refDate = new Date(`${refIso}T00:00:00Z`);
+  const currentDow = refDate.getUTCDay(); // 0=Sun..6=Sat
+
+  if (/\b(next week|saptamana viitoare)\b/.test(normalized)) {
+    const daysUntilNextMon = ((8 - currentDow) % 7) || 7;
+    const startDate = addDaysIso(refIso, daysUntilNextMon);
+    const days = requestedDays ?? 5;
+    return { startDate, endDate: addBusinessDays(startDate, days) };
+  }
+
+  if (/\b(tomorrow|maine)\b/.test(normalized)) {
+    const startDate = addDaysIso(refIso, 1);
+    const days = requestedDays ?? 1;
+    return { startDate, endDate: addBusinessDays(startDate, days) };
+  }
+
+  if (/\b(today|azi|astazi)\b/.test(normalized)) {
+    const days = requestedDays ?? 1;
+    return { startDate: refIso, endDate: addBusinessDays(refIso, days) };
+  }
+
+  for (const [token, targetDow] of Object.entries(WEEKDAY_MAP)) {
+    const regex = new RegExp(`\\b(?:next\\s+|viitoare\\s+|de\\s+|on\\s+)?${token}(?:\\s+viitoare)?\\b`);
+    if (regex.test(normalized)) {
+      let delta = (targetDow - currentDow + 7) % 7;
+      if (delta === 0 || /\b(next|viitoare)\b/.test(normalized)) {
+        delta = delta === 0 ? 7 : delta;
+      }
+      const startDate = addDaysIso(refIso, delta);
+      const days = requestedDays ?? 1;
+      return { startDate, endDate: addBusinessDays(startDate, days) };
+    }
+  }
+
+  return null;
+}
+
+export function parseLeaveFallback(
+  rawText: string,
+  referenceDate: Date = new Date()
+): ParsedLeaveInput {
   const text = rawText.trim();
   const normalized = text
     .toLowerCase()
@@ -338,13 +398,28 @@ export function parseLeaveFallback(rawText: string): ParsedLeaveInput {
       startDate = `${explicitYear}-${pad2(m)}-${pad2(d1)}`;
       endDate = `${explicitYear}-${pad2(m)}-${pad2(d2)}`;
     } else {
-      // Single date + optional N days
+      // Single date + optional N days, else relative weekday / next week / tomorrow
       const single = parseDateToken(normalized, explicitYear);
       if (single) {
         startDate = single;
         const durMatch = normalized.match(/(\d{1,2})\s*(days|day|zile|zi)/);
         const days = durMatch ? Math.min(20, Math.max(1, Number(durMatch[1]))) : 1;
         endDate = addBusinessDays(startDate, days);
+      } else {
+        const refIso = formatIsoDate(
+          new Date(
+            Date.UTC(
+              referenceDate.getUTCFullYear(),
+              referenceDate.getUTCMonth(),
+              referenceDate.getUTCDate()
+            )
+          )
+        );
+        const relative = resolveRelativeLeaveRange(normalized, refIso);
+        if (relative) {
+          startDate = relative.startDate;
+          endDate = relative.endDate;
+        }
       }
     }
   }

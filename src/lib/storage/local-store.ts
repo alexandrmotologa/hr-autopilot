@@ -21,6 +21,13 @@ export function applyCreateEmployee(state: HrAppState, employee: Employee): HrAp
   };
 }
 
+export function applyUpdateEmployee(state: HrAppState, employee: Employee): HrAppState {
+  return {
+    ...state,
+    employees: state.employees.map((e) => (e.id === employee.id ? employee : e)),
+  };
+}
+
 export function applySubmitLeaveRequest(state: HrAppState, request: LeaveRequest): HrAppState {
   return {
     ...state,
@@ -163,6 +170,12 @@ export class LocalDemoStore implements HrDataStore {
 
   createEmployee(employee: Employee): HrAppState {
     const next = applyCreateEmployee(this.readRaw(), employee);
+    this.saveState(next);
+    return next;
+  }
+
+  updateEmployee(employee: Employee): HrAppState {
+    const next = applyUpdateEmployee(this.readRaw(), employee);
     this.saveState(next);
     return next;
   }

@@ -126,7 +126,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 type="text"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
-                placeholder="gpt-4o-mini / claude-3-5-haiku-latest / gemini-2.0-flash"
+                placeholder="gpt-4o-mini / claude-3-5-haiku-latest / gemini-flash-lite-latest"
                 className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-600/20"
               />
             </div>

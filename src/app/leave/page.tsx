@@ -15,6 +15,7 @@ import { LEAVE_PRESETS } from "@/lib/data/seed";
 import { evaluateLeaveRequest, LeaveEvaluationResult } from "@/lib/domain/leave-engine";
 import { buildLeaveIcsContent } from "@/lib/domain/workflows";
 import { parseIsoDate } from "@/lib/domain/calendar";
+import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { useHr } from "@/lib/storage/store";
 import {
   Department,
@@ -34,7 +35,7 @@ function dayOffsetInAugSep(iso: string): number {
 }
 
 export default function LeavePage() {
-  const { state, dict, getAiHeaders, submitLeave, decideLeave } = useHr();
+  const { state, dict, getAiHeaders, notifyRateLimit, submitLeave, decideLeave } = useHr();
 
   const activeEmployees = useMemo(
     () => state.employees.filter((e) => e.status === "active" || e.status === "onboarding"),
@@ -68,8 +69,11 @@ export default function LeavePage() {
       });
       const json = (await res.json()) as {
         data?: ParsedLeaveInput;
+        rateLimited?: boolean;
+        rateLimitInfo?: RateLimitInfo;
         error?: string;
       };
+      notifyRateLimit(json.rateLimited, json.rateLimitInfo);
       if (!res.ok || !json.data) {
         setErrorMsg(json.error ?? "Failed to parse leave request.");
         return;

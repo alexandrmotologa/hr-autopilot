@@ -7,13 +7,14 @@ import {
   buildOffboardingTasks,
   buildTerminationNoticeText,
 } from "@/lib/domain/workflows";
+import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { useHr } from "@/lib/storage/store";
 import { TerminationReason } from "@/lib/storage/types";
 import { HitlBadge } from "@/components/shared/HitlBadge";
 import { PrintableDoc } from "@/components/shared/PrintableDoc";
 
 export default function OffboardingPage() {
-  const { state, dict, getAiHeaders, finalizeOffboarding } = useHr();
+  const { state, dict, getAiHeaders, notifyRateLimit, finalizeOffboarding } = useHr();
 
   const eligibleEmployees = useMemo(
     () => state.employees.filter((e) => e.status === "active" || e.status === "onboarding"),
@@ -104,7 +105,10 @@ export default function OffboardingPage() {
       const json = (await res.json()) as {
         handoverChecklistSummaryEn?: string;
         handoverChecklistSummaryRo?: string;
+        rateLimited?: boolean;
+        rateLimitInfo?: RateLimitInfo;
       };
+      notifyRateLimit(json.rateLimited, json.rateLimitInfo);
       const summary =
         state.locale === "ro"
           ? json.handoverChecklistSummaryRo

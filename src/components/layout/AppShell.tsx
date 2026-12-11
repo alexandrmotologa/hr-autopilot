@@ -23,7 +23,16 @@ import { HrAssistantDrawer } from "./HrAssistantDrawer";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { state, dict, settings, setLocale, resetDemo } = useHr();
+  const {
+    state,
+    dict,
+    settings,
+    storageMode,
+    serverProviders,
+    lastRateLimit,
+    setLocale,
+    resetDemo,
+  } = useHr();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -38,16 +47,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/directory", label: dict.nav.directory, icon: Users },
   ];
 
-  const hasLiveLlm = Boolean(settings.apiKey.trim()) && settings.provider !== "deterministic";
+  const hasLiveLlm =
+    settings.provider !== "deterministic" &&
+    (Boolean(settings.apiKey.trim()) || serverProviders.length > 0);
+  const isRateLimited = Boolean(lastRateLimit && !lastRateLimit.allowed);
 
-  const handleReset = () => {
-    resetDemo();
+  const handleReset = async () => {
+    await resetDemo();
     setResetToast(true);
     setTimeout(() => setResetToast(false), 2500);
   };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-[#2563EB] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-md"
+      >
+        {dict.header.skipToMain}
+      </a>
       <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white">
         {/* Top Utility Row */}
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
@@ -78,6 +96,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }`}
             >
               {hasLiveLlm ? dict.header.aiLive : dict.header.aiFallback}
+            </span>
+
+            <span
+              className={`hidden xl:inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap shrink-0 ${
+                storageMode === "supabase"
+                  ? "border-emerald-200 bg-[#ECFDF5] text-[#047857]"
+                  : "border-slate-200 bg-slate-50 text-[#475569]"
+              }`}
+            >
+              {storageMode === "supabase"
+                ? dict.header.storageSupabase
+                : dict.header.storageLocal}
             </span>
           </div>
 
@@ -260,7 +290,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6">
+      <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6">
+        {isRateLimited && (
+          <div className="no-print mb-4 rounded-xl border border-amber-200 bg-[#FFFBEB] px-4 py-2.5 text-xs font-medium text-[#B45309]">
+            {dict.header.rateLimitNotice}
+          </div>
+        )}
         {children}
       </main>
 

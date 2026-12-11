@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CheckCircle2, FileText, ListChecks, Sparkles } from "lucide-react";
+import { CheckCircle2, FileText, ListChecks, Sparkles, Upload } from "lucide-react";
+import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { CANDIDATE_PRESETS } from "@/lib/data/seed";
 import {
   buildOfferLetterText,
@@ -21,10 +22,11 @@ import { HitlBadge } from "@/components/shared/HitlBadge";
 import { PrintableDoc } from "@/components/shared/PrintableDoc";
 
 export default function OnboardingPage() {
-  const { state, dict, getAiHeaders, approveOnboarding } = useHr();
+  const { state, dict, getAiHeaders, notifyRateLimit, approveOnboarding } = useHr();
 
   const [rawText, setRawText] = useState(CANDIDATE_PRESETS[0].rawText);
   const [parsing, setParsing] = useState(false);
+  const [uploadingFileName, setUploadingFileName] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [engineUsed, setEngineUsed] = useState<string>("deterministic-fallback");
   const [candidate, setCandidate] = useState<ParsedCandidate | null>(null);
@@ -64,8 +66,11 @@ export default function OnboardingPage() {
       const json = (await res.json()) as {
         data?: ParsedCandidate;
         engine?: string;
+        rateLimited?: boolean;
+        rateLimitInfo?: RateLimitInfo;
         error?: string;
       };
+      notifyRateLimit(json.rateLimited, json.rateLimitInfo);
       if (!res.ok || !json.data) {
         setErrorMsg(json.error ?? "Failed to analyze candidate.");
         return;
@@ -81,6 +86,53 @@ export default function OnboardingPage() {
       setTaskChecked(initialChecks);
     } catch {
       setErrorMsg("Network error while analyzing candidate.");
+    } finally {
+      setParsing(false);
+    }
+  };
+
+  const handleCvFileUpload = async (file: File | null | undefined) => {
+    if (!file) return;
+    setParsing(true);
+    setUploadingFileName(file.name);
+    setErrorMsg(null);
+    setApprovedEmployeeId(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/ai/parse-candidate-file", {
+        method: "POST",
+        headers: getAiHeaders(false),
+        body: formData,
+      });
+      const json = (await res.json()) as {
+        extractedText?: string;
+        data?: ParsedCandidate;
+        engine?: string;
+        rateLimited?: boolean;
+        rateLimitInfo?: RateLimitInfo;
+        error?: string;
+      };
+      notifyRateLimit(json.rateLimited, json.rateLimitInfo);
+      if (json.extractedText) {
+        setRawText(json.extractedText);
+      }
+      if (!res.ok || !json.data) {
+        setErrorMsg(json.error ?? "Failed to parse uploaded CV file.");
+        return;
+      }
+      setCandidate(json.data);
+      setEngineUsed(json.engine ?? "deterministic-fallback");
+
+      const tasks = buildOnboardingTasks(json.data);
+      const initialChecks: Record<string, boolean> = {};
+      for (const t of tasks) {
+        initialChecks[t.id] = t.completed;
+      }
+      setTaskChecked(initialChecks);
+    } catch {
+      setErrorMsg("Network error while uploading CV file.");
     } finally {
       setParsing(false);
     }
@@ -199,6 +251,41 @@ export default function OnboardingPage() {
                 {state.locale === "ro" ? preset.labelRo : preset.labelEn}
               </button>
             ))}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#0F172A]">
+                {dict.onboarding.uploadLabel}
+              </p>
+              <p className="text-xs text-[#475569]">{dict.onboarding.uploadHint}</p>
+              {uploadingFileName && (
+                <p className="font-mono-tabular mt-1 text-[11px] text-[#2563EB] truncate">
+                  {uploadingFileName}
+                </p>
+              )}
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0">
+              <Upload className="h-3.5 w-3.5 text-[#2563EB]" />
+              <span>
+                {parsing && uploadingFileName
+                  ? dict.onboarding.uploadingBtn
+                  : dict.onboarding.uploadLabel}
+              </span>
+              <input
+                type="file"
+                accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                className="sr-only"
+                disabled={parsing}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  void handleCvFileUpload(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
           </div>
         </div>
 

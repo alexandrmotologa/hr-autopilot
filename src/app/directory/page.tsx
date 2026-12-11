@@ -1,14 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { CheckCircle2, Pencil, Plus, Search, X } from "lucide-react";
 import { useHr } from "@/lib/storage/store";
-import { Department } from "@/lib/storage/types";
+import { Department, Employee, EmployeeStatus, HardwareAsset } from "@/lib/storage/types";
 
 export default function DirectoryPage() {
-  const { state, dict } = useHr();
+  const { state, dict, updateEmployee } = useHr();
   const [query, setQuery] = useState("");
   const [deptFilter, setDeptFilter] = useState<"all" | Department>("all");
+  const [editing, setEditing] = useState<Employee | null>(null);
+  const [newHardwareName, setNewHardwareName] = useState("");
+  const [savedNotice, setSavedNotice] = useState(false);
 
   const filteredEmployees = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -52,6 +55,44 @@ export default function DirectoryPage() {
     );
   };
 
+  const openEditor = (emp: Employee) => {
+    setEditing({
+      ...emp,
+      hardware: emp.hardware.map((h) => ({ ...h })),
+      tools: [...emp.tools],
+      skills: [...emp.skills],
+      probationMilestones: emp.probationMilestones.map((m) => ({ ...m })),
+    });
+    setNewHardwareName("");
+  };
+
+  const handleSaveEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    await updateEmployee({
+      employee: editing,
+      updatedBy: "Operations Manager",
+    });
+    setEditing(null);
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 3000);
+  };
+
+  const handleAddHardware = () => {
+    if (!editing || !newHardwareName.trim()) return;
+    const nextAsset: HardwareAsset = {
+      id: `hw-${Date.now().toString(36)}`,
+      name: newHardwareName.trim(),
+      serialNumber: `SN-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+      returned: false,
+    };
+    setEditing({
+      ...editing,
+      hardware: [...editing.hardware, nextAsset],
+    });
+    setNewHardwareName("");
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-1">
@@ -60,6 +101,13 @@ export default function DirectoryPage() {
         </h1>
         <p className="text-sm text-[#475569] max-w-3xl">{dict.directory.subtitle}</p>
       </div>
+
+      {savedNotice && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-[#ECFDF5] px-4 py-2.5 text-sm font-medium text-[#047857]">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{dict.directory.savedToast}</span>
+        </div>
+      )}
 
       {/* Policy Rules Summary */}
       <section className="ui-card rounded-xl p-5">
@@ -145,6 +193,7 @@ export default function DirectoryPage() {
                 <th className="px-4 py-3">{dict.directory.colLeave}</th>
                 <th className="px-4 py-3 text-right">{dict.directory.colSalary}</th>
                 <th className="px-4 py-3">{dict.directory.colAssets}</th>
+                <th className="px-4 py-3 text-right">{dict.directory.colActions}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 bg-white">
@@ -171,6 +220,19 @@ export default function DirectoryPage() {
                       {emp.tools.slice(0, 3).join(", ")}
                       {emp.tools.length > 3 ? ` +${emp.tools.length - 3}` : ""}
                     </p>
+                  </td>
+                  <td className="px-4 py-3.5 align-top text-right">
+                    <button
+                      type="button"
+                      onClick={() => openEditor(emp)}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0"
+                    >
+                      <Pencil className="h-3 w-3 text-[#2563EB]" />
+                      <span>
+                        {dict.directory.editBtn}
+                        <span className="sr-only"> {emp.fullName}</span>
+                      </span>
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -200,10 +262,232 @@ export default function DirectoryPage() {
               <span className="font-mono-tabular font-semibold text-[#0F172A]">
                 {emp.monthlySalaryEur.toLocaleString("en-US")} EUR
               </span>
+              <button
+                type="button"
+                onClick={() => openEditor(emp)}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0"
+              >
+                <Pencil className="h-3 w-3 text-[#2563EB]" />
+                <span>
+                  {dict.directory.editBtn}
+                  <span className="sr-only"> {emp.fullName}</span>
+                </span>
+              </button>
             </div>
           </div>
         ))}
       </section>
+
+      {/* Edit Employee Modal */}
+      {editing && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-employee-title"
+        >
+          <div className="ui-card w-full max-w-lg rounded-xl p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+              <div>
+                <h2 id="edit-employee-title" className="text-lg font-semibold text-[#0F172A]">
+                  {dict.directory.editTitle}: {editing.fullName}
+                </h2>
+                <p className="font-mono-tabular text-xs text-[#475569]">{editing.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                aria-label={dict.common.close}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleSaveEmployee(e)} className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1 sm:col-span-2">
+                  <label htmlFor="edit-role" className="block text-xs font-medium text-[#0F172A]">
+                    {dict.onboarding.role}
+                  </label>
+                  <input
+                    id="edit-role"
+                    type="text"
+                    required
+                    value={editing.role}
+                    onChange={(e) => setEditing({ ...editing, role: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="edit-dept" className="block text-xs font-medium text-[#0F172A]">
+                    {dict.onboarding.department}
+                  </label>
+                  <select
+                    id="edit-dept"
+                    value={editing.department}
+                    onChange={(e) =>
+                      setEditing({ ...editing, department: e.target.value as Department })
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                  >
+                    <option value="Engineering">Engineering</option>
+                    <option value="Sales & Growth">Sales & Growth</option>
+                    <option value="Operations & Finance">Operations & Finance</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="edit-status" className="block text-xs font-medium text-[#0F172A]">
+                    {dict.directory.colStatus}
+                  </label>
+                  <select
+                    id="edit-status"
+                    value={editing.status}
+                    onChange={(e) =>
+                      setEditing({ ...editing, status: e.target.value as EmployeeStatus })
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                  >
+                    <option value="active">{dict.directory.statusActive}</option>
+                    <option value="onboarding">{dict.directory.statusOnboarding}</option>
+                    <option value="on_maternity_leave">{dict.directory.statusMaternity}</option>
+                    <option value="offboarded">{dict.directory.statusOffboarded}</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="edit-salary" className="block text-xs font-medium text-[#0F172A]">
+                    {dict.onboarding.salaryEur}
+                  </label>
+                  <input
+                    id="edit-salary"
+                    type="number"
+                    min={0}
+                    required
+                    value={editing.monthlySalaryEur}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        monthlySalaryEur: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="edit-leave" className="block text-xs font-medium text-[#0F172A]">
+                    {dict.directory.leaveRemainingLabel}
+                  </label>
+                  <input
+                    id="edit-leave"
+                    type="number"
+                    min={0}
+                    max={60}
+                    required
+                    value={editing.annualLeaveRemaining}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        annualLeaveRemaining: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="font-mono-tabular w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                  />
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <label htmlFor="edit-manager" className="block text-xs font-medium text-[#0F172A]">
+                    {dict.directory.managerLabel}
+                  </label>
+                  <input
+                    id="edit-manager"
+                    type="text"
+                    value={editing.managerName ?? ""}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        managerName: e.target.value || undefined,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#0F172A]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-200 pt-3">
+                <p className="text-xs font-semibold text-[#0F172A]">
+                  {dict.directory.hardwareSection}
+                </p>
+                {editing.hardware.map((hw) => (
+                  <label
+                    key={hw.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-[#0F172A]"
+                  >
+                    <span className="min-w-0 truncate">
+                      {hw.name} ({hw.serialNumber})
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(hw.returned)}
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            hardware: editing.hardware.map((item) =>
+                              item.id === hw.id
+                                ? { ...item, returned: e.target.checked }
+                                : item
+                            ),
+                          })
+                        }
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-[#2563EB]"
+                      />
+                      <span>{dict.directory.hardwareReturned}</span>
+                    </span>
+                  </label>
+                ))}
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newHardwareName}
+                    onChange={(e) => setNewHardwareName(e.target.value)}
+                    placeholder={dict.directory.addHardwarePlaceholder}
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddHardware}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>+</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0"
+                >
+                  {dict.settings.closeBtn}
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
+                >
+                  {dict.directory.saveEmployeeBtn}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

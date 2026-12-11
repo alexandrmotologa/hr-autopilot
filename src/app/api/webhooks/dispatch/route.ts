@@ -13,6 +13,32 @@ const DispatchSchema = z.object({
   }),
 });
 
+async function sendTelegramNotification(subject: string, bodyPreview: string): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+  if (!token || !chatId) return false;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const text = `HR Autopilot\n${subject}\n${bodyPreview}`;
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+      }),
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -21,11 +47,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ delivered: false, reason: "Invalid payload" }, { status: 400 });
     }
 
+    const telegramDelivered = await sendTelegramNotification(
+      parsed.data.event.subject,
+      parsed.data.event.bodyPreview
+    );
+
     const targetUrl =
       parsed.data.webhookUrl?.trim() || process.env.HR_OUTBOX_WEBHOOK_URL?.trim() || "";
 
     if (!targetUrl) {
-      return NextResponse.json({ delivered: false, deliveryStatus: "logged_local" });
+      return NextResponse.json({
+        delivered: telegramDelivered,
+        deliveryStatus: telegramDelivered ? "delivered" : "logged_local",
+      });
     }
 
     let urlObj: URL;
@@ -33,15 +67,23 @@ export async function POST(req: NextRequest) {
       urlObj = new URL(targetUrl);
     } catch {
       return NextResponse.json(
-        { delivered: false, deliveryStatus: "failed", statusCode: 400 },
-        { status: 400 }
+        {
+          delivered: telegramDelivered,
+          deliveryStatus: telegramDelivered ? "delivered" : "failed",
+          statusCode: 400,
+        },
+        { status: telegramDelivered ? 200 : 400 }
       );
     }
 
     if (urlObj.protocol !== "https:" && urlObj.protocol !== "http:") {
       return NextResponse.json(
-        { delivered: false, deliveryStatus: "failed", statusCode: 400 },
-        { status: 400 }
+        {
+          delivered: telegramDelivered,
+          deliveryStatus: telegramDelivered ? "delivered" : "failed",
+          statusCode: 400,
+        },
+        { status: telegramDelivered ? 200 : 400 }
       );
     }
 
@@ -52,14 +94,15 @@ export async function POST(req: NextRequest) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          text: `[HR Autopilot] ${parsed.data.event.subject} — ${parsed.data.event.bodyPreview}`,
+          text: `[HR Autopilot] ${parsed.data.event.subject} - ${parsed.data.event.bodyPreview}`,
           ...parsed.data.event,
         }),
         signal: controller.signal,
       });
+      const ok = res.ok || telegramDelivered;
       return NextResponse.json({
-        delivered: res.ok,
-        deliveryStatus: res.ok ? "delivered" : "failed",
+        delivered: ok,
+        deliveryStatus: ok ? "delivered" : "failed",
         statusCode: res.status,
       });
     } finally {

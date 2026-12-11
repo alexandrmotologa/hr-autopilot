@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { MessageCircleQuestion, Send, X } from "lucide-react";
-import { useHr } from "@/lib/storage/store";
+import { Loader2, MessageCircleQuestion, Send, X } from "lucide-react";
+import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { answerHrQuestion } from "@/lib/domain/qa-assistant";
+import { useHr } from "@/lib/storage/store";
 
 interface HrAssistantDrawerProps {
   open: boolean;
@@ -15,29 +16,72 @@ interface ChatTurn {
   question: string;
   answer: string;
   factsUsed: string[];
+  engine: string;
 }
 
 export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
-  const { state, dict } = useHr();
+  const { state, dict, workspaceId, getAiHeaders, notifyRateLimit } = useHr();
   const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
 
   if (!open) return null;
 
-  const ask = (q: string) => {
+  const ask = async (q: string) => {
     const trimmed = q.trim();
-    if (!trimmed) return;
-    const res = answerHrQuestion(trimmed, state, state.locale);
+    if (!trimmed || loading) return;
+    setLoading(true);
+    setInput("");
+
+    try {
+      const res = await fetch("/api/ai/qa", {
+        method: "POST",
+        headers: getAiHeaders(),
+        body: JSON.stringify({
+          question: trimmed,
+          locale: state.locale,
+          workspaceId,
+          state,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          answer: string;
+          factsUsed?: string[];
+          engine?: string;
+          rateLimited?: boolean;
+          rateLimitInfo?: RateLimitInfo;
+        };
+        notifyRateLimit(json.rateLimited, json.rateLimitInfo);
+        setTurns((prev) => [
+          {
+            id: `${Date.now()}-${prev.length}`,
+            question: trimmed,
+            answer: json.answer,
+            factsUsed: json.factsUsed ?? [],
+            engine: json.engine ?? "deterministic-fallback",
+          },
+          ...prev,
+        ]);
+        return;
+      }
+    } catch {
+      // fallback offline
+    } finally {
+      setLoading(false);
+    }
+
+    const fallback = answerHrQuestion(trimmed, state, state.locale);
     setTurns((prev) => [
       {
         id: `${Date.now()}-${prev.length}`,
         question: trimmed,
-        answer: res.answer,
-        factsUsed: res.factsUsed,
+        answer: fallback.answer,
+        factsUsed: fallback.factsUsed,
+        engine: "deterministic-fallback",
       },
       ...prev,
     ]);
-    setInput("");
   };
 
   return (
@@ -77,8 +121,9 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
               <button
                 key={prompt}
                 type="button"
-                onClick={() => ask(prompt)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left text-xs font-medium text-[#0F172A] hover:bg-slate-100 whitespace-normal"
+                disabled={loading}
+                onClick={() => void ask(prompt)}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left text-xs font-medium text-[#0F172A] hover:bg-slate-100 whitespace-normal disabled:opacity-50"
               >
                 {prompt}
               </button>
@@ -89,7 +134,7 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            ask(input);
+            void ask(input);
           }}
           className="mt-4 flex gap-2"
         >
@@ -106,9 +151,14 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
+            disabled={loading || input.trim().length < 2}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
           >
-            <Send className="h-3.5 w-3.5" />
+            {loading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Send className="h-3.5 w-3.5" />
+            )}
             <span>{dict.assistant.sendBtn}</span>
           </button>
         </form>
@@ -119,7 +169,12 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
               key={turn.id}
               className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm"
             >
-              <p className="font-medium text-[#0F172A]">{turn.question}</p>
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-medium text-[#0F172A]">{turn.question}</p>
+                <span className="font-mono-tabular rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-500 whitespace-nowrap shrink-0">
+                  {turn.engine}
+                </span>
+              </div>
               <p className="mt-1.5 leading-relaxed text-[#334155]">{turn.answer}</p>
               {turn.factsUsed.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">

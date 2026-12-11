@@ -6,19 +6,23 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { createSeedState } from "../data/seed";
 import { getDictionary, type Dictionary } from "../i18n";
+import { RateLimitInfo } from "../ai/rate-limit";
 import {
   applyCompleteOffboarding,
   applyCompleteProbationMilestone,
   applyCreateEmployee,
   applyDecideLeaveRequest,
   applySubmitLeaveRequest,
+  applyUpdateEmployee,
   LocalDemoStore,
   SETTINGS_STORAGE_KEY,
 } from "./local-store";
+import { WorkspaceMutationAction } from "./supabase-server";
 import {
   AiSettings,
   AuditEvent,
@@ -42,18 +46,28 @@ const DEFAULT_SETTINGS: AiSettings = {
 interface HrContextValue {
   state: HrAppState;
   hydrated: boolean;
+  storageMode: "supabase" | "local";
+  workspaceId: string;
+  serverProviders: string[];
+  telegramConfigured: boolean;
+  lastRateLimit: RateLimitInfo | null;
   dict: Dictionary;
   settings: AiSettings;
   setLocale: (locale: Locale) => void;
-  resetDemo: () => void;
-  updateSettings: (next: AiSettings, policyPatch?: Partial<CompanyPolicy>) => void;
-  getAiHeaders: () => Record<string, string>;
+  resetDemo: () => Promise<void>;
+  updateSettings: (next: AiSettings, policyPatch?: Partial<CompanyPolicy>) => Promise<void>;
+  getAiHeaders: (includeJsonContentType?: boolean) => Record<string, string>;
+  notifyRateLimit: (limited?: boolean, info?: RateLimitInfo) => void;
   dispatchOutbox: (msg: Omit<OutboxMessage, "id" | "timestamp" | "deliveryStatus">) => Promise<void>;
   recordAudit: (event: Omit<AuditEvent, "id" | "timestamp">) => void;
   approveOnboarding: (params: {
     employee: Employee;
     approvedBy: string;
     aiEngine: string;
+  }) => Promise<void>;
+  updateEmployee: (params: {
+    employee: Employee;
+    updatedBy: string;
   }) => Promise<void>;
   submitLeave: (request: LeaveRequest) => Promise<void>;
   decideLeave: (params: {
@@ -79,19 +93,72 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+function readWorkspaceIdFromUrl(): string {
+  if (typeof window === "undefined") return "default";
+  const raw = new URLSearchParams(window.location.search).get("ws") ?? "default";
+  const clean = raw.trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+  return clean || "default";
+}
+
 export function HrProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<HrAppState>(() => createSeedState());
   const [settings, setSettings] = useState<AiSettings>(DEFAULT_SETTINGS);
   const [hydrated, setHydrated] = useState(false);
+  const [storageMode, setStorageMode] = useState<"supabase" | "local">("local");
+  const [workspaceId, setWorkspaceId] = useState("default");
+  const [serverProviders, setServerProviders] = useState<string[]>([]);
+  const [telegramConfigured, setTelegramConfigured] = useState(false);
+  const [webhookConfigured, setWebhookConfigured] = useState(false);
+  const [lastRateLimit, setLastRateLimit] = useState<RateLimitInfo | null>(null);
+  const mutationPendingRef = useRef(0);
+  const storageModeRef = useRef<"supabase" | "local">("local");
+
+  const persistLocal = useCallback((updater: (prev: HrAppState) => HrAppState) => {
+    setState((prev) => {
+      const next = updater(prev);
+      storeInstance.saveState(next);
+      return next;
+    });
+  }, []);
+
+  const syncRemote = useCallback(
+    async (wsId: string, action: WorkspaceMutationAction) => {
+      if (storageModeRef.current !== "supabase") return;
+      mutationPendingRef.current += 1;
+      try {
+        const res = await fetch("/api/workspace", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ workspaceId: wsId, action }),
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          storageMode?: "supabase" | "local";
+          state?: HrAppState | null;
+        };
+        if (json.storageMode === "supabase" && json.state && mutationPendingRef.current === 1) {
+          setState(json.state);
+          storeInstance.saveState(json.state);
+        }
+      } catch {
+        // Keep optimistic local copy if offline
+      } finally {
+        mutationPendingRef.current = Math.max(0, mutationPendingRef.current - 1);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     let active = true;
+    const ws = readWorkspaceIdFromUrl();
+
     queueMicrotask(() => {
       if (!active) return;
-      const loaded = storeInstance.loadState();
-      setState(loaded);
-
+      setWorkspaceId(ws);
       try {
+        const localLoaded = storeInstance.loadState();
+        setState(localLoaded);
         const rawSettings = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
         if (rawSettings) {
           const parsed = JSON.parse(rawSettings) as Partial<AiSettings>;
@@ -105,73 +172,159 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // keep defaults
       }
-
-      setHydrated(true);
     });
+
+    (async () => {
+      try {
+        const [healthRes, wsRes] = await Promise.all([
+          fetch("/api/health", { cache: "no-store" }),
+          fetch(`/api/workspace?ws=${encodeURIComponent(ws)}`, { cache: "no-store" }),
+        ]);
+
+        if (!active) return;
+
+        if (healthRes.ok) {
+          const h = (await healthRes.json()) as {
+            configuredServerProviders?: string[];
+            storageMode?: "supabase" | "local";
+            telegramConfigured?: boolean;
+            webhookConfigured?: boolean;
+          };
+          setServerProviders(h.configuredServerProviders ?? []);
+          setTelegramConfigured(Boolean(h.telegramConfigured));
+          setWebhookConfigured(Boolean(h.webhookConfigured));
+          if (h.storageMode) {
+            storageModeRef.current = h.storageMode;
+            setStorageMode(h.storageMode);
+          }
+        }
+
+        if (wsRes.ok) {
+          const w = (await wsRes.json()) as {
+            storageMode?: "supabase" | "local";
+            state?: HrAppState | null;
+          };
+          if (w.storageMode === "supabase" && w.state) {
+            storageModeRef.current = "supabase";
+            setStorageMode("supabase");
+            setState(w.state);
+            storeInstance.saveState(w.state);
+          }
+        }
+      } catch {
+        // Local sandbox fallback
+      } finally {
+        if (active) setHydrated(true);
+      }
+    })();
+
     return () => {
       active = false;
     };
   }, []);
 
-  const persistState = useCallback((updater: (prev: HrAppState) => HrAppState) => {
-    setState((prev) => {
-      const next = updater(prev);
-      storeInstance.saveState(next);
-      return next;
-    });
-  }, []);
+  // Multi-device live sync polling when Supabase Cloud mode is active
+  useEffect(() => {
+    if (storageMode !== "supabase") return;
+
+    const refresh = async () => {
+      if (mutationPendingRef.current > 0) return;
+      try {
+        const res = await fetch(`/api/workspace?ws=${encodeURIComponent(workspaceId)}`, {
+          cache: "no-store",
+        });
+        if (!res.ok || mutationPendingRef.current > 0) return;
+        const json = (await res.json()) as { state?: HrAppState | null };
+        if (json.state) {
+          setState(json.state);
+          storeInstance.saveState(json.state);
+        }
+      } catch {
+        // ignore transient polling failures
+      }
+    };
+
+    const timer = setInterval(refresh, 6000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [storageMode, workspaceId]);
 
   const setLocale = useCallback(
     (locale: Locale) => {
-      persistState((prev) => ({ ...prev, locale }));
+      persistLocal((prev) => ({ ...prev, locale }));
+      void syncRemote(workspaceId, { type: "set_locale", locale });
     },
-    [persistState]
+    [persistLocal, syncRemote, workspaceId]
   );
 
-  const resetDemo = useCallback(() => {
+  const resetDemo = useCallback(async () => {
     const fresh = storeInstance.resetState();
-    setState((prev) => {
-      const next = { ...fresh, locale: prev.locale };
-      storeInstance.saveState(next);
-      return next;
-    });
-  }, []);
+    const targetLocale = state.locale;
+    setState({ ...fresh, locale: targetLocale });
+    storeInstance.saveState({ ...fresh, locale: targetLocale });
+    await syncRemote(workspaceId, { type: "reset", locale: targetLocale });
+  }, [state.locale, syncRemote, workspaceId]);
 
   const updateSettings = useCallback(
-    (nextSettings: AiSettings, policyPatch?: Partial<CompanyPolicy>) => {
+    async (nextSettings: AiSettings, policyPatch?: Partial<CompanyPolicy>) => {
       setSettings(nextSettings);
       if (typeof window !== "undefined") {
         window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(nextSettings));
       }
       if (policyPatch) {
-        persistState((prev) => ({
+        persistLocal((prev) => ({
           ...prev,
           policy: {
             ...prev.policy,
             ...policyPatch,
           },
         }));
+        await syncRemote(workspaceId, { type: "update_policy", policyPatch });
       }
     },
-    [persistState]
+    [persistLocal, syncRemote, workspaceId]
   );
 
-  const getAiHeaders = useCallback((): Record<string, string> => {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      "x-hr-ai-provider": settings.provider,
-    };
-    if (settings.apiKey.trim()) {
-      headers["x-hr-ai-key"] = settings.apiKey.trim();
-    }
-    if (settings.model.trim()) {
-      headers["x-hr-ai-model"] = settings.model.trim();
-    }
-    return headers;
-  }, [settings]);
+  const getAiHeaders = useCallback(
+    (includeJsonContentType = true): Record<string, string> => {
+      const headers: Record<string, string> = {
+        "x-hr-ai-provider": settings.provider,
+      };
+      if (includeJsonContentType) {
+        headers["Content-Type"] = "application/json";
+      }
+      if (settings.apiKey.trim()) {
+        headers["x-hr-ai-key"] = settings.apiKey.trim();
+      }
+      if (settings.model.trim()) {
+        headers["x-hr-ai-model"] = settings.model.trim();
+      }
+      return headers;
+    },
+    [settings]
+  );
 
-  const dispatchOutbox = useCallback(
-    async (msg: Omit<OutboxMessage, "id" | "timestamp" | "deliveryStatus">) => {
+  const notifyRateLimit = useCallback((limited?: boolean, info?: RateLimitInfo) => {
+    if (info) {
+      setLastRateLimit(info);
+    } else if (limited) {
+      setLastRateLimit({
+        allowed: false,
+        remaining2m: 0,
+        remainingDay: 0,
+        resetSeconds: 60,
+        limitReason: "2m_burst",
+      });
+    }
+  }, []);
+
+  const prepareOutboxMessage = useCallback(
+    async (
+      msg: Omit<OutboxMessage, "id" | "timestamp" | "deliveryStatus">
+    ): Promise<OutboxMessage> => {
       const event: OutboxMessage = {
         ...msg,
         id: makeId("out"),
@@ -179,13 +332,16 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         deliveryStatus: "logged_local",
       };
 
-      if (settings.webhookUrl.trim()) {
+      const shouldDispatch =
+        Boolean(settings.webhookUrl.trim()) || telegramConfigured || webhookConfigured;
+
+      if (shouldDispatch) {
         try {
           const res = await fetch("/api/webhooks/dispatch", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              webhookUrl: settings.webhookUrl.trim(),
+              webhookUrl: settings.webhookUrl.trim() || undefined,
               event,
             }),
           });
@@ -202,12 +358,21 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      persistState((prev) => ({
+      return event;
+    },
+    [settings.webhookUrl, telegramConfigured, webhookConfigured]
+  );
+
+  const dispatchOutbox = useCallback(
+    async (msg: Omit<OutboxMessage, "id" | "timestamp" | "deliveryStatus">) => {
+      const event = await prepareOutboxMessage(msg);
+      persistLocal((prev) => ({
         ...prev,
         outbox: [event, ...prev.outbox],
       }));
+      await syncRemote(workspaceId, { type: "append_outbox", message: event });
     },
-    [persistState, settings.webhookUrl]
+    [persistLocal, prepareOutboxMessage, syncRemote, workspaceId]
   );
 
   const recordAudit = useCallback(
@@ -217,7 +382,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         id: makeId("aud"),
         timestamp: new Date().toISOString(),
       };
-      persistState((prev) => ({
+      persistLocal((prev) => ({
         ...prev,
         auditLog: [fullEvent, ...prev.auditLog],
         metrics: {
@@ -226,8 +391,9 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
           minutesSavedTotal: prev.metrics.minutesSavedTotal + event.minutesSaved,
         },
       }));
+      void syncRemote(workspaceId, { type: "append_audit", event: fullEvent });
     },
-    [persistState]
+    [persistLocal, syncRemote, workspaceId]
   );
 
   const approveOnboarding = useCallback(
@@ -257,11 +423,43 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         minutesSaved: 15,
       };
 
-      persistState((prev) => {
+      const [slackMsg, emailMsg] = await Promise.all([
+        prepareOutboxMessage({
+          channel: "slack",
+          recipient: "#general",
+          subject: `Welcome ${employee.fullName} to ${employee.department}`,
+          bodyPreview: `Offer approved by ${approvedBy}. Start date ${employee.startDate}. IT provisioning queued for ${employee.email}.`,
+          payloadJson: {
+            channel: "#general",
+            employee: employee.fullName,
+            role: employee.role,
+            department: employee.department,
+            startDate: employee.startDate,
+            provisionedEmail: employee.email,
+          },
+          workflow: "onboarding",
+        }),
+        prepareOutboxMessage({
+          channel: "email",
+          recipient: employee.email,
+          subject: `Welcome to NordicSoft Operations - Offer & Day-1 Onboarding Pack`,
+          bodyPreview: `Your ${employee.contractType} offer (${employee.monthlySalaryEur} EUR/mo) has been approved. Accounts & MacBook provisioning started.`,
+          payloadJson: {
+            to: employee.email,
+            salaryEur: employee.monthlySalaryEur,
+            startDate: employee.startDate,
+            probationEndDate: employee.probationEndDate,
+          },
+          workflow: "onboarding",
+        }),
+      ]);
+
+      persistLocal((prev) => {
         const withEmp = applyCreateEmployee(prev, employee);
         return {
           ...withEmp,
           auditLog: [humanAudit, aiAudit, ...withEmp.auditLog],
+          outbox: [emailMsg, slackMsg, ...withEmp.outbox],
           metrics: {
             automatedTasksCount: withEmp.metrics.automatedTasksCount + 4,
             minutesSavedTotal: withEmp.metrics.minutesSavedTotal + 90,
@@ -269,37 +467,49 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
-      await dispatchOutbox({
-        channel: "slack",
-        recipient: "#general",
-        subject: `Welcome ${employee.fullName} to ${employee.department}`,
-        bodyPreview: `Offer approved by ${approvedBy}. Start date ${employee.startDate}. IT provisioning queued for ${employee.email}.`,
-        payloadJson: {
-          channel: "#general",
-          employee: employee.fullName,
-          role: employee.role,
-          department: employee.department,
-          startDate: employee.startDate,
-          provisionedEmail: employee.email,
-        },
-        workflow: "onboarding",
-      });
-
-      await dispatchOutbox({
-        channel: "email",
-        recipient: employee.email,
-        subject: `Welcome to NordicSoft Operations — Offer & Day-1 Onboarding Pack`,
-        bodyPreview: `Your ${employee.contractType} offer (${employee.monthlySalaryEur} EUR/mo) has been approved. Accounts & MacBook provisioning started.`,
-        payloadJson: {
-          to: employee.email,
-          salaryEur: employee.monthlySalaryEur,
-          startDate: employee.startDate,
-          probationEndDate: employee.probationEndDate,
-        },
-        workflow: "onboarding",
+      await syncRemote(workspaceId, {
+        type: "create_employee",
+        employee,
+        auditEvents: [humanAudit, aiAudit],
+        outboxMessages: [emailMsg, slackMsg],
       });
     },
-    [dispatchOutbox, persistState]
+    [persistLocal, prepareOutboxMessage, syncRemote, workspaceId]
+  );
+
+  const updateEmployee = useCallback(
+    async (params: { employee: Employee; updatedBy: string }) => {
+      const { employee, updatedBy } = params;
+      const auditEvent: AuditEvent = {
+        id: makeId("aud"),
+        timestamp: new Date().toISOString(),
+        actor: "HUMAN_APPROVED",
+        actorName: updatedBy,
+        workflow: "system",
+        summaryEn: `Updated employee record for ${employee.fullName} (${employee.role}, ${employee.monthlySalaryEur} EUR, leave balance ${employee.annualLeaveRemaining}d).`,
+        summaryRo: `Actualizat fișa pentru ${employee.fullName} (${employee.role}, ${employee.monthlySalaryEur} EUR, sold concediu ${employee.annualLeaveRemaining}z).`,
+        minutesSaved: 5,
+      };
+
+      persistLocal((prev) => {
+        const next = applyUpdateEmployee(prev, employee);
+        return {
+          ...next,
+          auditLog: [auditEvent, ...next.auditLog],
+          metrics: {
+            ...next.metrics,
+            minutesSavedTotal: next.metrics.minutesSavedTotal + 5,
+          },
+        };
+      });
+
+      await syncRemote(workspaceId, {
+        type: "update_employee",
+        employee,
+        auditEvent,
+      });
+    },
+    [persistLocal, syncRemote, workspaceId]
   );
 
   const submitLeave = useCallback(
@@ -316,19 +526,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         minutesSaved: 15,
       };
 
-      persistState((prev) => {
-        const next = applySubmitLeaveRequest(prev, request);
-        return {
-          ...next,
-          auditLog: [aiAudit, ...next.auditLog],
-          metrics: {
-            automatedTasksCount: next.metrics.automatedTasksCount + 1,
-            minutesSavedTotal: next.metrics.minutesSavedTotal + 15,
-          },
-        };
-      });
-
-      await dispatchOutbox({
+      const slackMsg = await prepareOutboxMessage({
         channel: "slack",
         recipient:
           request.department === "Engineering"
@@ -347,8 +545,28 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         },
         workflow: "leave",
       });
+
+      persistLocal((prev) => {
+        const next = applySubmitLeaveRequest(prev, request);
+        return {
+          ...next,
+          auditLog: [aiAudit, ...next.auditLog],
+          outbox: [slackMsg, ...next.outbox],
+          metrics: {
+            automatedTasksCount: next.metrics.automatedTasksCount + 1,
+            minutesSavedTotal: next.metrics.minutesSavedTotal + 15,
+          },
+        };
+      });
+
+      await syncRemote(workspaceId, {
+        type: "submit_leave",
+        request,
+        auditEvent: aiAudit,
+        outboxMessages: [slackMsg],
+      });
     },
-    [dispatchOutbox, persistState]
+    [persistLocal, prepareOutboxMessage, syncRemote, workspaceId]
   );
 
   const decideLeave = useCallback(
@@ -382,19 +600,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         minutesSaved: 10,
       };
 
-      persistState((prev) => {
-        const next = applyDecideLeaveRequest(prev, requestId, decision, decidedBy, decisionNote);
-        return {
-          ...next,
-          auditLog: [audit, ...next.auditLog],
-          metrics: {
-            automatedTasksCount: next.metrics.automatedTasksCount + 1,
-            minutesSavedTotal: next.metrics.minutesSavedTotal + 10,
-          },
-        };
-      });
-
-      await dispatchOutbox({
+      const emailMsg = await prepareOutboxMessage({
         channel: "email",
         recipient: emp?.email ?? `${target.employeeName}@nordicsoft.md`,
         subject:
@@ -414,8 +620,31 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         },
         workflow: "leave",
       });
+
+      persistLocal((prev) => {
+        const next = applyDecideLeaveRequest(prev, requestId, decision, decidedBy, decisionNote);
+        return {
+          ...next,
+          auditLog: [audit, ...next.auditLog],
+          outbox: [emailMsg, ...next.outbox],
+          metrics: {
+            automatedTasksCount: next.metrics.automatedTasksCount + 1,
+            minutesSavedTotal: next.metrics.minutesSavedTotal + 10,
+          },
+        };
+      });
+
+      await syncRemote(workspaceId, {
+        type: "decide_leave",
+        requestId,
+        decision,
+        decidedBy,
+        decisionNote,
+        auditEvent: audit,
+        outboxMessages: [emailMsg],
+      });
     },
-    [dispatchOutbox, persistState, state.employees, state.leaveRequests]
+    [persistLocal, prepareOutboxMessage, state.employees, state.leaveRequests, syncRemote, workspaceId]
   );
 
   const finalizeOffboarding = useCallback(
@@ -451,7 +680,40 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         minutesSaved: 15,
       };
 
-      persistState((prev) => {
+      const [revokeMsg, financeMsg] = await Promise.all([
+        prepareOutboxMessage({
+          channel: "webhook",
+          recipient: "it-security-sso-webhook",
+          subject: `Schedule 18:00 Access Revocation: ${employee.email}`,
+          bodyPreview: `Suspend Google Workspace SSO and revoke tokens for ${employee.tools.join(", ")} on ${lastWorkingDay} 18:00.`,
+          payloadJson: {
+            event: "employee.offboarding.revoke",
+            employeeId: employee.id,
+            email: employee.email,
+            revokeAt: `${lastWorkingDay}T18:00:00Z`,
+            systems: employee.tools,
+          },
+          workflow: "offboarding",
+        }),
+        prepareOutboxMessage({
+          channel: "email",
+          recipient: "sergiu.lungu@nordicsoft.md",
+          subject: `Final Liquidation Summary: ${employee.fullName} (${liquidation.totalSettlementEur.toFixed(2)} EUR)`,
+          bodyPreview: `Reason: ${reason}. Unused leave payout: ${liquidation.unusedLeavePayoutEur.toFixed(2)} EUR. Final month salary: ${liquidation.finalMonthSalaryEur.toFixed(2)} EUR.`,
+          payloadJson: {
+            employee: employee.fullName,
+            reason,
+            lastWorkingDay,
+            unusedLeaveDays: liquidation.unusedLeaveDays,
+            unusedLeavePayoutEur: liquidation.unusedLeavePayoutEur,
+            finalMonthSalaryEur: liquidation.finalMonthSalaryEur,
+            totalSettlementEur: liquidation.totalSettlementEur,
+          },
+          workflow: "offboarding",
+        }),
+      ]);
+
+      persistLocal((prev) => {
         const next = applyCompleteOffboarding(
           prev,
           employee.id,
@@ -462,6 +724,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         return {
           ...next,
           auditLog: [humanAudit, aiAudit, ...next.auditLog],
+          outbox: [financeMsg, revokeMsg, ...next.outbox],
           metrics: {
             automatedTasksCount: next.metrics.automatedTasksCount + 3,
             minutesSavedTotal: next.metrics.minutesSavedTotal + 65,
@@ -469,39 +732,17 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
-      await dispatchOutbox({
-        channel: "webhook",
-        recipient: "it-security-sso-webhook",
-        subject: `Schedule 18:00 Access Revocation: ${employee.email}`,
-        bodyPreview: `Suspend Google Workspace SSO and revoke tokens for ${employee.tools.join(", ")} on ${lastWorkingDay} 18:00.`,
-        payloadJson: {
-          event: "employee.offboarding.revoke",
-          employeeId: employee.id,
-          email: employee.email,
-          revokeAt: `${lastWorkingDay}T18:00:00Z`,
-          systems: employee.tools,
-        },
-        workflow: "offboarding",
-      });
-
-      await dispatchOutbox({
-        channel: "email",
-        recipient: "sergiu.lungu@nordicsoft.md",
-        subject: `Final Liquidation Summary: ${employee.fullName} (${liquidation.totalSettlementEur.toFixed(2)} EUR)`,
-        bodyPreview: `Reason: ${reason}. Unused leave payout: ${liquidation.unusedLeavePayoutEur.toFixed(2)} EUR. Final month salary: ${liquidation.finalMonthSalaryEur.toFixed(2)} EUR.`,
-        payloadJson: {
-          employee: employee.fullName,
-          reason,
-          lastWorkingDay,
-          unusedLeaveDays: liquidation.unusedLeaveDays,
-          unusedLeavePayoutEur: liquidation.unusedLeavePayoutEur,
-          finalMonthSalaryEur: liquidation.finalMonthSalaryEur,
-          totalSettlementEur: liquidation.totalSettlementEur,
-        },
-        workflow: "offboarding",
+      await syncRemote(workspaceId, {
+        type: "complete_offboarding",
+        employeeId: employee.id,
+        reason,
+        lastWorkingDay,
+        liquidation,
+        auditEvents: [humanAudit, aiAudit],
+        outboxMessages: [financeMsg, revokeMsg],
       });
     },
-    [dispatchOutbox, persistState]
+    [persistLocal, prepareOutboxMessage, syncRemote, workspaceId]
   );
 
   const completeMilestone = useCallback(
@@ -521,7 +762,7 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
         minutesSaved: 10,
       };
 
-      persistState((prev) => {
+      persistLocal((prev) => {
         const next = applyCompleteProbationMilestone(prev, employeeId, milestoneId);
         return {
           ...next,
@@ -532,8 +773,15 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
           },
         };
       });
+
+      void syncRemote(workspaceId, {
+        type: "complete_milestone",
+        employeeId,
+        milestoneId,
+        auditEvent: audit,
+      });
     },
-    [persistState, state.employees]
+    [persistLocal, state.employees, syncRemote, workspaceId]
   );
 
   const dict = useMemo(() => getDictionary(state.locale), [state.locale]);
@@ -542,15 +790,22 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       hydrated,
+      storageMode,
+      workspaceId,
+      serverProviders,
+      telegramConfigured,
+      lastRateLimit,
       dict,
       settings,
       setLocale,
       resetDemo,
       updateSettings,
       getAiHeaders,
+      notifyRateLimit,
       dispatchOutbox,
       recordAudit,
       approveOnboarding,
+      updateEmployee,
       submitLeave,
       decideLeave,
       finalizeOffboarding,
@@ -559,15 +814,22 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       hydrated,
+      storageMode,
+      workspaceId,
+      serverProviders,
+      telegramConfigured,
+      lastRateLimit,
       dict,
       settings,
       setLocale,
       resetDemo,
       updateSettings,
       getAiHeaders,
+      notifyRateLimit,
       dispatchOutbox,
       recordAudit,
       approveOnboarding,
+      updateEmployee,
       submitLeave,
       decideLeave,
       finalizeOffboarding,

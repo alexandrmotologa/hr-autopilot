@@ -42,7 +42,12 @@ export class PostgresStore implements HrDataStore {
 
   createEmployee(_employee: Employee): HrAppState {
     void _employee;
-    throw new Error("Use async insert mutation in PostgresStore.");
+    throw new Error("Use applySupabaseMutation('create_employee') via /api/workspace.");
+  }
+
+  updateEmployee(_employee: Employee): HrAppState {
+    void _employee;
+    throw new Error("Use applySupabaseMutation('update_employee') via /api/workspace.");
   }
 
   listLeaveRequests(): LeaveRequest[] {

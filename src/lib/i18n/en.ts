@@ -11,6 +11,10 @@ export interface Dictionary {
   header: {
     aiFallback: string;
     aiLive: string;
+    storageSupabase: string;
+    storageLocal: string;
+    rateLimitNotice: string;
+    skipToMain: string;
     resetDemo: string;
     resetDone: string;
     demoGuide: string;
@@ -67,6 +71,9 @@ export interface Dictionary {
     rawPlaceholder: string;
     analyzeBtn: string;
     analyzingBtn: string;
+    uploadLabel: string;
+    uploadHint: string;
+    uploadingBtn: string;
     stepReviewTitle: string;
     fullName: string;
     email: string;
@@ -197,6 +204,16 @@ export interface Dictionary {
     policyProbation: string;
     salaryBandsTitle: string;
     daysUnit: string;
+    colActions: string;
+    editBtn: string;
+    editTitle: string;
+    managerLabel: string;
+    leaveRemainingLabel: string;
+    hardwareSection: string;
+    hardwareReturned: string;
+    addHardwarePlaceholder: string;
+    saveEmployeeBtn: string;
+    savedToast: string;
   };
   settings: {
     title: string;
@@ -270,6 +287,10 @@ export const en: Dictionary = {
   header: {
     aiFallback: "Rules + NLP Fallback",
     aiLive: "Live LLM Connected",
+    storageSupabase: "Supabase Cloud",
+    storageLocal: "Local Sandbox",
+    rateLimitNotice: "AI limit reached (5 / 2 min). Switched to deterministic engine.",
+    skipToMain: "Skip to main content",
     resetDemo: "Reset Demo Data",
     resetDone: "Demo data restored",
     demoGuide: "2-Min Demo Guide",
@@ -346,6 +367,9 @@ export const en: Dictionary = {
     rawPlaceholder: "Paste candidate details (name, role, salary in EUR, start date, skills)...",
     analyzeBtn: "Analyze & Draft Onboarding",
     analyzingBtn: "Analyzing...",
+    uploadLabel: "Upload CV (PDF, DOCX, TXT)",
+    uploadHint: "Drag & drop or choose file (max 4 MB) to extract & analyze.",
+    uploadingBtn: "Extracting CV...",
     stepReviewTitle: "Structured Review & Generated Pack",
     fullName: "Full Name",
     email: "Corporate Email",
@@ -484,6 +508,16 @@ export const en: Dictionary = {
     policyProbation: "Probation Period",
     salaryBandsTitle: "Department Salary Bands (EUR)",
     daysUnit: "days",
+    colActions: "Actions",
+    editBtn: "Edit",
+    editTitle: "Edit Employee Record",
+    managerLabel: "Manager",
+    leaveRemainingLabel: "Leave Balance (Days)",
+    hardwareSection: "Assigned Hardware & Return State",
+    hardwareReturned: "Returned",
+    addHardwarePlaceholder: "Device name (e.g. Monitor 27)",
+    saveEmployeeBtn: "Save Changes",
+    savedToast: "Employee record updated.",
   },
   settings: {
     title: "AI Engine & Policy Settings",

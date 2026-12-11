@@ -315,6 +315,7 @@ export interface HrDataStore {
   resetState(): HrAppState;
   getEmployees(): Employee[];
   createEmployee(employee: Employee): HrAppState;
+  updateEmployee(employee: Employee): HrAppState;
   listLeaveRequests(): LeaveRequest[];
   submitLeaveRequest(request: LeaveRequest): HrAppState;
   decideLeaveRequest(

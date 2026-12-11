@@ -2,24 +2,35 @@ import { z } from "zod";
 import {
   AiEngineUsed,
   AiProviderChoice,
+  HrAppState,
+  Locale,
   ParsedCandidate,
   ParsedCandidateSchema,
   ParsedLeaveInput,
   ParsedLeaveInputSchema,
 } from "../storage/types";
+import { evaluateLeaveRequest } from "../domain/leave-engine";
+import { calculateLiquidation } from "../domain/liquidation";
+import { answerHrQuestion } from "../domain/qa-assistant";
 import { parseCandidateFallback, parseLeaveFallback } from "./fallback";
+import { consumeAiRateLimit, RateLimitInfo } from "./rate-limit";
 
 export interface AiRuntimeConfig {
   provider?: AiProviderChoice;
   apiKey?: string;
   model?: string;
+  clientIpHash?: string;
 }
 
 interface ResolvedProvider {
   engine: Exclude<AiEngineUsed, "deterministic-fallback">;
   apiKey: string;
   model: string;
+  usingServerKey: boolean;
 }
+
+const DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest";
+const FALLBACK_GEMINI_MODEL = "gemini-3.5-flash";
 
 function resolveProvider(config?: AiRuntimeConfig): ResolvedProvider | null {
   const preferred =
@@ -40,7 +51,8 @@ function resolveProvider(config?: AiRuntimeConfig): ResolvedProvider | null {
           ? "gpt-4o-mini"
           : preferred === "anthropic"
             ? "claude-3-5-haiku-latest"
-            : "gemini-2.0-flash"),
+            : DEFAULT_GEMINI_MODEL),
+      usingServerKey: false,
     };
   }
 
@@ -51,6 +63,7 @@ function resolveProvider(config?: AiRuntimeConfig): ResolvedProvider | null {
         engine: "openai",
         apiKey: key,
         model: config?.model?.trim() || "gpt-4o-mini",
+        usingServerKey: !userKey,
       };
     }
   }
@@ -62,6 +75,7 @@ function resolveProvider(config?: AiRuntimeConfig): ResolvedProvider | null {
         engine: "anthropic",
         apiKey: key,
         model: config?.model?.trim() || "claude-3-5-haiku-latest",
+        usingServerKey: !userKey,
       };
     }
   }
@@ -72,7 +86,8 @@ function resolveProvider(config?: AiRuntimeConfig): ResolvedProvider | null {
       return {
         engine: "gemini",
         apiKey: key,
-        model: config?.model?.trim() || "gemini-2.0-flash",
+        model: config?.model?.trim() || DEFAULT_GEMINI_MODEL,
+        usingServerKey: !userKey,
       };
     }
   }
@@ -91,6 +106,42 @@ function extractJsonBlock(raw: string): unknown {
   return JSON.parse(candidate);
 }
 
+async function callGeminiOnce(
+  model: string,
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string,
+  signal: AbortSignal
+): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: "user",
+          parts: [{ text: `${systemPrompt}\n\nINPUT:\n${userPrompt.slice(0, 6000)}` }],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 650,
+        responseMimeType: "application/json",
+      },
+    }),
+    signal,
+  });
+  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+  const json = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  return json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+}
+
 async function callLlmJson<T>(
   resolved: ResolvedProvider,
   systemPrompt: string,
@@ -99,6 +150,7 @@ async function callLlmJson<T>(
 ): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12_000);
+  const safePrompt = userPrompt.slice(0, 6000);
 
   try {
     let rawText = "";
@@ -113,10 +165,11 @@ async function callLlmJson<T>(
         body: JSON.stringify({
           model: resolved.model,
           temperature: 0.1,
+          max_tokens: 650,
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt },
+            { role: "user", content: safePrompt },
           ],
         }),
         signal: controller.signal,
@@ -136,10 +189,10 @@ async function callLlmJson<T>(
         },
         body: JSON.stringify({
           model: resolved.model,
-          max_tokens: 700,
+          max_tokens: 650,
           temperature: 0.1,
           system: systemPrompt,
-          messages: [{ role: "user", content: userPrompt }],
+          messages: [{ role: "user", content: safePrompt }],
         }),
         signal: controller.signal,
       });
@@ -149,29 +202,27 @@ async function callLlmJson<T>(
       };
       rawText = json.content?.[0]?.text ?? "";
     } else {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(resolved.model)}:generateContent?key=${encodeURIComponent(resolved.apiKey)}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: `${systemPrompt}\n\nINPUT:\n${userPrompt}` }],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: "application/json",
-          },
-        }),
-        signal: controller.signal,
-      });
-      if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-      const json = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+      try {
+        rawText = await callGeminiOnce(
+          resolved.model,
+          resolved.apiKey,
+          systemPrompt,
+          safePrompt,
+          controller.signal
+        );
+      } catch (err) {
+        if (resolved.model !== FALLBACK_GEMINI_MODEL) {
+          rawText = await callGeminiOnce(
+            FALLBACK_GEMINI_MODEL,
+            resolved.apiKey,
+            systemPrompt,
+            safePrompt,
+            controller.signal
+          );
+        } else {
+          throw err;
+        }
+      }
     }
 
     const parsedJson = extractJsonBlock(rawText);
@@ -181,10 +232,25 @@ async function callLlmJson<T>(
   }
 }
 
+async function checkServerRateLimit(
+  resolved: ResolvedProvider,
+  config?: AiRuntimeConfig
+): Promise<RateLimitInfo | null> {
+  if (!resolved.usingServerKey) return null;
+  const ipHash = config?.clientIpHash ?? "anonymous";
+  return consumeAiRateLimit(ipHash);
+}
+
 export async function extractCandidateWithAi(
   rawText: string,
   config?: AiRuntimeConfig
-): Promise<{ data: ParsedCandidate; engine: AiEngineUsed; fallbackReason?: string }> {
+): Promise<{
+  data: ParsedCandidate;
+  engine: AiEngineUsed;
+  rateLimited?: boolean;
+  rateLimitInfo?: RateLimitInfo;
+  fallbackReason?: string;
+}> {
   const resolved = resolveProvider(config);
   if (!resolved) {
     return {
@@ -193,15 +259,27 @@ export async function extractCandidateWithAi(
     };
   }
 
+  const rateLimitInfo = await checkServerRateLimit(resolved, config);
+  if (rateLimitInfo && !rateLimitInfo.allowed) {
+    return {
+      data: parseCandidateFallback(rawText),
+      engine: "deterministic-fallback",
+      rateLimited: true,
+      rateLimitInfo,
+      fallbackReason: "Rate limit exceeded; switched cleanly to deterministic parser.",
+    };
+  }
+
   const systemPrompt = `You are an HR data extraction parser for NordicSoft Operations (domain @nordicsoft.md).
-Return strictly valid JSON matching:
+Today is ${new Date().toISOString().slice(0, 10)}.
+Extract strictly valid JSON matching:
 {
   "fullName": string,
-  "email": string (corporate email @nordicsoft.md),
+  "email": string (suggest corporate @nordicsoft.md),
   "role": string,
   "department": "Engineering" | "Sales & Growth" | "Operations & Finance",
   "monthlySalaryEur": number,
-  "startDate": "YYYY-MM-DD" (year 2026 if unspecified),
+  "startDate": "YYYY-MM-DD",
   "contractType": "Full-Time CIM" | "B2B Contractor",
   "skills": string[],
   "summaryEn": string,
@@ -210,11 +288,16 @@ Return strictly valid JSON matching:
 
   try {
     const data = await callLlmJson(resolved, systemPrompt, rawText, ParsedCandidateSchema);
-    return { data, engine: resolved.engine };
+    return {
+      data,
+      engine: resolved.engine,
+      rateLimitInfo: rateLimitInfo ?? undefined,
+    };
   } catch (err) {
     return {
       data: parseCandidateFallback(rawText),
       engine: "deterministic-fallback",
+      rateLimitInfo: rateLimitInfo ?? undefined,
       fallbackReason: err instanceof Error ? err.message : "LLM fallback",
     };
   }
@@ -223,7 +306,13 @@ Return strictly valid JSON matching:
 export async function parseLeaveWithAi(
   rawText: string,
   config?: AiRuntimeConfig
-): Promise<{ data: ParsedLeaveInput; engine: AiEngineUsed; fallbackReason?: string }> {
+): Promise<{
+  data: ParsedLeaveInput;
+  engine: AiEngineUsed;
+  rateLimited?: boolean;
+  rateLimitInfo?: RateLimitInfo;
+  fallbackReason?: string;
+}> {
   const resolved = resolveProvider(config);
   if (!resolved) {
     return {
@@ -232,7 +321,20 @@ export async function parseLeaveWithAi(
     };
   }
 
-  const systemPrompt = `Parse an English or Romanian leave request into strict JSON for planning year 2026.
+  const rateLimitInfo = await checkServerRateLimit(resolved, config);
+  if (rateLimitInfo && !rateLimitInfo.allowed) {
+    return {
+      data: parseLeaveFallback(rawText),
+      engine: "deterministic-fallback",
+      rateLimited: true,
+      rateLimitInfo,
+      fallbackReason: "Rate limit exceeded; switched cleanly to deterministic parser.",
+    };
+  }
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const systemPrompt = `Parse an English or Romanian leave request into strict JSON.
+Today's ISO date is ${todayIso}. If the user does not specify a year for a month name (e.g. "Aug 10 - Aug 14"), default to year 2026; if they use relative terms ("next week", "săptămâna viitoare", "tomorrow", "next Monday"), resolve relative to ${todayIso}.
 Return strictly valid JSON matching:
 {
   "startDate": "YYYY-MM-DD",
@@ -243,11 +345,16 @@ Return strictly valid JSON matching:
 
   try {
     const data = await callLlmJson(resolved, systemPrompt, rawText, ParsedLeaveInputSchema);
-    return { data, engine: resolved.engine };
+    return {
+      data,
+      engine: resolved.engine,
+      rateLimitInfo: rateLimitInfo ?? undefined,
+    };
   } catch (err) {
     return {
       data: parseLeaveFallback(rawText),
       engine: "deterministic-fallback",
+      rateLimitInfo: rateLimitInfo ?? undefined,
       fallbackReason: err instanceof Error ? err.message : "LLM fallback",
     };
   }
@@ -269,6 +376,8 @@ export async function draftOffboardingWithAi(
   handoverChecklistSummaryEn: string;
   handoverChecklistSummaryRo: string;
   engine: AiEngineUsed;
+  rateLimited?: boolean;
+  rateLimitInfo?: RateLimitInfo;
 }> {
   const fallbackResult = {
     handoverChecklistSummaryEn: `Exit pack prepared for ${params.employeeName} (${params.role}, ${params.department}). Final working day ${params.lastWorkingDay}; ${params.unusedLeaveDays} unused leave days included in ${params.totalSettlementEur.toFixed(2)} EUR gross settlement.`,
@@ -278,6 +387,15 @@ export async function draftOffboardingWithAi(
 
   const resolved = resolveProvider(config);
   if (!resolved) return fallbackResult;
+
+  const rateLimitInfo = await checkServerRateLimit(resolved, config);
+  if (rateLimitInfo && !rateLimitInfo.allowed) {
+    return {
+      ...fallbackResult,
+      rateLimited: true,
+      rateLimitInfo,
+    };
+  }
 
   const schema = z.object({
     handoverChecklistSummaryEn: z.string(),
@@ -291,8 +409,139 @@ export async function draftOffboardingWithAi(
       JSON.stringify(params),
       schema
     );
-    return { ...res, engine: resolved.engine };
+    return {
+      ...res,
+      engine: resolved.engine,
+      rateLimitInfo: rateLimitInfo ?? undefined,
+    };
   } catch {
-    return fallbackResult;
+    return {
+      ...fallbackResult,
+      rateLimitInfo: rateLimitInfo ?? undefined,
+    };
+  }
+}
+
+export async function answerHrWithAi(
+  question: string,
+  state: HrAppState,
+  locale: Locale,
+  config?: AiRuntimeConfig
+): Promise<{
+  answer: string;
+  factsUsed: string[];
+  engine: AiEngineUsed;
+  rateLimited?: boolean;
+  rateLimitInfo?: RateLimitInfo;
+}> {
+  const deterministic = answerHrQuestion(question, state, locale);
+  const resolved = resolveProvider(config);
+  if (!resolved) {
+    return {
+      ...deterministic,
+      engine: "deterministic-fallback",
+    };
+  }
+
+  const rateLimitInfo = await checkServerRateLimit(resolved, config);
+  if (rateLimitInfo && !rateLimitInfo.allowed) {
+    return {
+      ...deterministic,
+      engine: "deterministic-fallback",
+      rateLimited: true,
+      rateLimitInfo,
+    };
+  }
+
+  const qNorm = question
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  const matchedEmp = state.employees.find((emp) => {
+    const full = emp.fullName
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    return full.split(/\s+/).some((part) => part.length >= 4 && qNorm.includes(part));
+  });
+
+  const parsedWindow = parseLeaveFallback(question);
+  const leaveCheck = matchedEmp
+    ? evaluateLeaveRequest({
+        employee: matchedEmp,
+        startDate: parsedWindow.startDate,
+        endDate: parsedWindow.endDate,
+        leaveType: parsedWindow.leaveType,
+        employees: state.employees,
+        leaveRequests: state.leaveRequests,
+        policy: state.policy,
+      })
+    : null;
+
+  const liquidationPreview = matchedEmp
+    ? calculateLiquidation(matchedEmp, matchedEmp.lastWorkingDay ?? "2026-08-21", state.policy)
+    : null;
+
+  const groundedContext = {
+    todayIso: new Date().toISOString().slice(0, 10),
+    policy: state.policy,
+    activeCount: state.employees.filter((e) => e.status === "active" || e.status === "onboarding").length,
+    onMaternity: state.employees
+      .filter((e) => e.status === "on_maternity_leave")
+      .map((e) => ({ name: e.fullName, role: e.role })),
+    roster: state.employees.map((e) => ({
+      name: e.fullName,
+      role: e.role,
+      dept: e.department,
+      status: e.status,
+      leaveRemaining: e.annualLeaveRemaining,
+      salaryEur: e.monthlySalaryEur,
+      hardware: e.hardware.map((h) => `${h.name} (${h.serialNumber})`),
+    })),
+    leaveRequests: state.leaveRequests.map((l) => ({
+      employee: l.employeeName,
+      dept: l.department,
+      start: l.startDate,
+      end: l.endDate,
+      days: l.businessDays,
+      status: l.status,
+      verdict: l.verdict,
+      coveragePercent: l.coveragePercent,
+    })),
+    precomputedLeaveCheck: leaveCheck,
+    precomputedLiquidation: liquidationPreview,
+    deterministicBaseline: deterministic.answer,
+  };
+
+  const qaSchema = z.object({
+    answer: z.string().min(3),
+    factsUsed: z.array(z.string()).default([]),
+  });
+
+  const systemPrompt = `You are the NordicSoft HR Operations Assistant.
+Answer strictly using ONLY the JSON live company data provided below. Never invent employees, dates, salaries, or rules.
+Reply in ${locale === "ro" ? "Romanian" : "English"}. Keep the answer concise (2-4 sentences).
+Return strictly JSON: { "answer": string, "factsUsed": string[] }`;
+
+  try {
+    const res = await callLlmJson(
+      resolved,
+      systemPrompt,
+      JSON.stringify({ question, context: groundedContext }),
+      qaSchema
+    );
+    const facts = res.factsUsed ?? [];
+    return {
+      answer: res.answer,
+      factsUsed: facts.length > 0 ? facts : deterministic.factsUsed,
+      engine: resolved.engine,
+      rateLimitInfo: rateLimitInfo ?? undefined,
+    };
+  } catch {
+    return {
+      ...deterministic,
+      engine: "deterministic-fallback",
+      rateLimitInfo: rateLimitInfo ?? undefined,
+    };
   }
 }
