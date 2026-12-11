@@ -42,13 +42,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [resetToast, setResetToast] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const isRateLimited = Boolean(lastRateLimit && !lastRateLimit.allowed);
+  const isRateLimited = Boolean(lastRateLimit);
 
   useEffect(() => {
-    if (!isRateLimited) return;
+    if (!lastRateLimit?.hasCountdown) return;
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [isRateLimited]);
+  }, [lastRateLimit]);
 
   const navItems = [
     { href: "/", label: dict.nav.commandCenter, icon: LayoutDashboard },
@@ -316,16 +316,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <AlertTriangle className="mt-0.5 h-4 w-4 text-[#B45309] shrink-0" />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-xs font-semibold text-[#0F172A]">
-              {lastRateLimit.limitReason === "daily_cap"
+              {lastRateLimit.noticeReason === "rate_limit_daily"
                 ? dict.header.rateLimitTitleDaily
-                : dict.header.rateLimitTitle2m}
+                : lastRateLimit.noticeReason === "provider_quota"
+                  ? dict.header.providerQuotaTitle
+                  : lastRateLimit.noticeReason === "provider_auth"
+                    ? dict.header.providerAuthTitle
+                    : lastRateLimit.noticeReason === "provider_unavailable"
+                      ? dict.header.providerUnavailableTitle
+                      : dict.header.rateLimitTitle2m}
             </p>
             <p className="text-xs text-[#475569]">
-              {dict.header.rateLimitBody}{" "}
-              <span className="font-mono-tabular font-semibold text-[#B45309]">
-                {cooldownRemainingSec}s
-              </span>
-              .
+              {lastRateLimit.noticeReason === "provider_quota" ? (
+                dict.header.providerQuotaBody
+              ) : lastRateLimit.noticeReason === "provider_auth" ? (
+                dict.header.providerAuthBody
+              ) : lastRateLimit.noticeReason === "provider_unavailable" ? (
+                dict.header.providerUnavailableBody
+              ) : (
+                <>
+                  {dict.header.rateLimitBody}{" "}
+                  <span className="font-mono-tabular font-semibold text-[#B45309]">
+                    {cooldownRemainingSec}s
+                  </span>
+                  .
+                </>
+              )}
             </p>
           </div>
           <button

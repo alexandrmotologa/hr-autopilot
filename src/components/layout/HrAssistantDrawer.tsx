@@ -5,6 +5,7 @@ import { Loader2, MessageCircleQuestion, Send, X } from "lucide-react";
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { answerHrQuestion } from "@/lib/domain/qa-assistant";
 import { useHr } from "@/lib/storage/store";
+import { AiNoticeReason } from "@/lib/storage/types";
 
 interface HrAssistantDrawerProps {
   open: boolean;
@@ -51,8 +52,9 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
           engine?: string;
           rateLimited?: boolean;
           rateLimitInfo?: RateLimitInfo;
+          noticeReason?: AiNoticeReason;
         };
-        notifyRateLimit(json.rateLimited, json.rateLimitInfo);
+        notifyRateLimit(json.rateLimited, json.rateLimitInfo, json.noticeReason);
         setTurns((prev) => [
           {
             id: `${Date.now()}-${prev.length}`,

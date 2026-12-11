@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { classifyProviderError } from "@/lib/ai/client";
 import { parseLeaveFallback } from "@/lib/ai/fallback";
 import {
   AI_RATE_LIMIT_2M_MAX,
@@ -92,5 +93,17 @@ describe("rate limiter, relative leave dates, and employee updates", () => {
     expect(updated?.monthlySalaryEur).toBe(target.monthlySalaryEur + 200);
     expect(updated?.role).toBe("Principal Engineer");
     expect(next.employees.length).toBe(seed.employees.length);
+  });
+
+  it("classifies upstream LLM provider errors accurately", () => {
+    expect(classifyProviderError(new Error("Gemini HTTP 429"))).toBe("provider_quota");
+    expect(classifyProviderError(new Error("OpenAI HTTP 402 quota exceeded"))).toBe(
+      "provider_quota"
+    );
+    expect(classifyProviderError(new Error("Anthropic HTTP 401"))).toBe("provider_auth");
+    expect(classifyProviderError(new Error("Gemini HTTP 403"))).toBe("provider_auth");
+    expect(classifyProviderError(new Error("Gemini HTTP 503"))).toBe(
+      "provider_unavailable"
+    );
   });
 });

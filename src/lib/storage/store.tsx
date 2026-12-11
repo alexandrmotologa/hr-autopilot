@@ -24,6 +24,7 @@ import {
 } from "./local-store";
 import { WorkspaceMutationAction } from "./supabase-server";
 import {
+  AiNoticeReason,
   AiSettings,
   AuditEvent,
   CompanyPolicy,
@@ -45,6 +46,8 @@ const DEFAULT_SETTINGS: AiSettings = {
 
 export interface RateLimitNoticeState extends RateLimitInfo {
   expiresAtMs: number;
+  noticeReason: AiNoticeReason;
+  hasCountdown: boolean;
 }
 
 interface HrContextValue {
@@ -61,7 +64,11 @@ interface HrContextValue {
   resetDemo: () => Promise<void>;
   updateSettings: (next: AiSettings, policyPatch?: Partial<CompanyPolicy>) => Promise<void>;
   getAiHeaders: (includeJsonContentType?: boolean) => Record<string, string>;
-  notifyRateLimit: (limited?: boolean, info?: RateLimitInfo) => void;
+  notifyRateLimit: (
+    limited?: boolean,
+    info?: RateLimitInfo,
+    noticeReason?: AiNoticeReason
+  ) => void;
   dismissRateLimit: () => void;
   dispatchOutbox: (msg: Omit<OutboxMessage, "id" | "timestamp" | "deliveryStatus">) => Promise<void>;
   recordAudit: (event: Omit<AuditEvent, "id" | "timestamp">) => void;
@@ -321,41 +328,66 @@ export function HrProvider({ children }: { children: React.ReactNode }) {
     setLastRateLimit(null);
   }, []);
 
-  const notifyRateLimit = useCallback((limited?: boolean, info?: RateLimitInfo) => {
-    if (rateLimitTimerRef.current) {
-      clearTimeout(rateLimitTimerRef.current);
-      rateLimitTimerRef.current = null;
-    }
+  const notifyRateLimit = useCallback(
+    (limited?: boolean, info?: RateLimitInfo, noticeReason?: AiNoticeReason) => {
+      if (rateLimitTimerRef.current) {
+        clearTimeout(rateLimitTimerRef.current);
+        rateLimitTimerRef.current = null;
+      }
 
-    if (info && info.allowed) {
-      setLastRateLimit(null);
-      return;
-    }
+      if (noticeReason && (!info || info.allowed) && !limited) {
+        setLastRateLimit({
+          allowed: true,
+          remaining2m: info?.remaining2m ?? 0,
+          remainingDay: info?.remainingDay ?? 0,
+          resetSeconds: 15,
+          noticeReason,
+          hasCountdown: false,
+          expiresAtMs: Date.now() + 15_000,
+        });
+        rateLimitTimerRef.current = setTimeout(() => {
+          setLastRateLimit(null);
+          rateLimitTimerRef.current = null;
+        }, 15_000);
+        return;
+      }
 
-    const effective: RateLimitInfo | null = info
-      ? info
-      : limited
-        ? {
-            allowed: false,
-            remaining2m: 0,
-            remainingDay: 0,
-            resetSeconds: 60,
-            limitReason: "2m_burst",
-          }
-        : null;
+      if (info && info.allowed && !limited && !noticeReason) {
+        setLastRateLimit(null);
+        return;
+      }
 
-    if (!effective || effective.allowed) return;
+      const effective: RateLimitInfo | null = info && !info.allowed
+        ? info
+        : limited
+          ? {
+              allowed: false,
+              remaining2m: 0,
+              remainingDay: 0,
+              resetSeconds: 60,
+              limitReason: "2m_burst",
+            }
+          : null;
 
-    const resetMs = Math.min(180_000, Math.max(5_000, effective.resetSeconds * 1000));
-    setLastRateLimit({
-      ...effective,
-      expiresAtMs: Date.now() + effective.resetSeconds * 1000,
-    });
-    rateLimitTimerRef.current = setTimeout(() => {
-      setLastRateLimit(null);
-      rateLimitTimerRef.current = null;
-    }, resetMs);
-  }, []);
+      if (!effective) return;
+
+      const resolvedReason: AiNoticeReason =
+        noticeReason ??
+        (effective.limitReason === "daily_cap" ? "rate_limit_daily" : "rate_limit_2m");
+      const resetMs = Math.min(180_000, Math.max(5_000, effective.resetSeconds * 1000));
+      setLastRateLimit({
+        ...effective,
+        noticeReason: resolvedReason,
+        hasCountdown: true,
+        expiresAtMs: Date.now() + effective.resetSeconds * 1000,
+      });
+      rateLimitTimerRef.current = setTimeout(() => {
+        setLastRateLimit(null);
+        rateLimitTimerRef.current = null;
+      }, resetMs);
+    },
+    []
+  );
 
   const prepareOutboxMessage = useCallback(
     async (

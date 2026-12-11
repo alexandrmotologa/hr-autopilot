@@ -97,6 +97,13 @@ export const AiEngineUsedSchema = z.enum([
 ]);
 export type AiEngineUsed = z.infer<typeof AiEngineUsedSchema>;
 
+export type AiNoticeReason =
+  | "rate_limit_2m"
+  | "rate_limit_daily"
+  | "provider_quota"
+  | "provider_auth"
+  | "provider_unavailable";
+
 export const ParsedCandidateSchema = z.object({
   fullName: z.string().min(2),
   email: z.string().email(),

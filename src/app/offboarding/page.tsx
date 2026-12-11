@@ -9,7 +9,7 @@ import {
 } from "@/lib/domain/workflows";
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { useHr } from "@/lib/storage/store";
-import { TerminationReason } from "@/lib/storage/types";
+import { AiNoticeReason, TerminationReason } from "@/lib/storage/types";
 import { HitlBadge } from "@/components/shared/HitlBadge";
 import { PrintableDoc } from "@/components/shared/PrintableDoc";
 
@@ -107,8 +107,9 @@ export default function OffboardingPage() {
         handoverChecklistSummaryRo?: string;
         rateLimited?: boolean;
         rateLimitInfo?: RateLimitInfo;
+        noticeReason?: AiNoticeReason;
       };
-      notifyRateLimit(json.rateLimited, json.rateLimitInfo);
+      notifyRateLimit(json.rateLimited, json.rateLimitInfo, json.noticeReason);
       const summary =
         state.locale === "ro"
           ? json.handoverChecklistSummaryRo

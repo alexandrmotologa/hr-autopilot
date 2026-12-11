@@ -19,6 +19,15 @@ export const ro: Dictionary = {
     rateLimitTitle2m: "Limită temporară AI atinsă (5 / 2 min)",
     rateLimitTitleDaily: "Limită zilnică AI atinsă (25 / zi)",
     rateLimitBody: "Continuăm automat pe motorul deterministic. AI-ul revine în",
+    providerQuotaTitle: "Limita externă a cheii AI atinsă (429)",
+    providerQuotaBody:
+      "Cheia API a furnizorului a atins limita de cereri sau bugetul extern. Continuăm automat pe motorul deterministic.",
+    providerAuthTitle: "Cheie AI respinsă (401/403)",
+    providerAuthBody:
+      "Verifică cheia API din Vercel sau Setări. Continuăm automat pe motorul deterministic.",
+    providerUnavailableTitle: "Furnizorul AI este temporar indisponibil",
+    providerUnavailableBody:
+      "Serviciul AI extern nu a răspuns la timp. Continuăm automat pe motorul deterministic.",
     rateLimitDismiss: "Închide notificarea",
     skipToMain: "Sari la conținut",
     resetDemo: "Reset Demo",

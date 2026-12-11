@@ -13,6 +13,7 @@ import {
 } from "@/lib/domain/workflows";
 import { useHr } from "@/lib/storage/store";
 import {
+  AiNoticeReason,
   ContractType,
   Department,
   Employee,
@@ -68,9 +69,10 @@ export default function OnboardingPage() {
         engine?: string;
         rateLimited?: boolean;
         rateLimitInfo?: RateLimitInfo;
+        noticeReason?: AiNoticeReason;
         error?: string;
       };
-      notifyRateLimit(json.rateLimited, json.rateLimitInfo);
+      notifyRateLimit(json.rateLimited, json.rateLimitInfo, json.noticeReason);
       if (!res.ok || !json.data) {
         setErrorMsg(json.error ?? "Failed to analyze candidate.");
         return;
@@ -112,9 +114,10 @@ export default function OnboardingPage() {
         engine?: string;
         rateLimited?: boolean;
         rateLimitInfo?: RateLimitInfo;
+        noticeReason?: AiNoticeReason;
         error?: string;
       };
-      notifyRateLimit(json.rateLimited, json.rateLimitInfo);
+      notifyRateLimit(json.rateLimited, json.rateLimitInfo, json.noticeReason);
       if (json.extractedText) {
         setRawText(json.extractedText);
       }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   AiEngineUsed,
+  AiNoticeReason,
   AiProviderChoice,
   HrAppState,
   Locale,
@@ -232,6 +233,17 @@ async function callLlmJson<T>(
   }
 }
 
+export function classifyProviderError(err: unknown): AiNoticeReason {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  if (/\b(429|402|quota|rate.?limit|resource.?exhausted)\b/i.test(msg)) {
+    return "provider_quota";
+  }
+  if (/\b(401|403|unauthorized|forbidden|invalid.?api.?key)\b/i.test(msg)) {
+    return "provider_auth";
+  }
+  return "provider_unavailable";
+}
+
 async function checkServerRateLimit(
   resolved: ResolvedProvider,
   config?: AiRuntimeConfig
@@ -249,6 +261,7 @@ export async function extractCandidateWithAi(
   engine: AiEngineUsed;
   rateLimited?: boolean;
   rateLimitInfo?: RateLimitInfo;
+  noticeReason?: AiNoticeReason;
   fallbackReason?: string;
 }> {
   const resolved = resolveProvider(config);
@@ -266,6 +279,8 @@ export async function extractCandidateWithAi(
       engine: "deterministic-fallback",
       rateLimited: true,
       rateLimitInfo,
+      noticeReason:
+        rateLimitInfo.limitReason === "daily_cap" ? "rate_limit_daily" : "rate_limit_2m",
       fallbackReason: "Rate limit exceeded; switched cleanly to deterministic parser.",
     };
   }
@@ -298,6 +313,7 @@ Extract strictly valid JSON matching:
       data: parseCandidateFallback(rawText),
       engine: "deterministic-fallback",
       rateLimitInfo: rateLimitInfo ?? undefined,
+      noticeReason: classifyProviderError(err),
       fallbackReason: err instanceof Error ? err.message : "LLM fallback",
     };
   }
@@ -311,6 +327,7 @@ export async function parseLeaveWithAi(
   engine: AiEngineUsed;
   rateLimited?: boolean;
   rateLimitInfo?: RateLimitInfo;
+  noticeReason?: AiNoticeReason;
   fallbackReason?: string;
 }> {
   const resolved = resolveProvider(config);
@@ -328,6 +345,8 @@ export async function parseLeaveWithAi(
       engine: "deterministic-fallback",
       rateLimited: true,
       rateLimitInfo,
+      noticeReason:
+        rateLimitInfo.limitReason === "daily_cap" ? "rate_limit_daily" : "rate_limit_2m",
       fallbackReason: "Rate limit exceeded; switched cleanly to deterministic parser.",
     };
   }
@@ -355,6 +374,7 @@ Return strictly valid JSON matching:
       data: parseLeaveFallback(rawText),
       engine: "deterministic-fallback",
       rateLimitInfo: rateLimitInfo ?? undefined,
+      noticeReason: classifyProviderError(err),
       fallbackReason: err instanceof Error ? err.message : "LLM fallback",
     };
   }
@@ -378,6 +398,7 @@ export async function draftOffboardingWithAi(
   engine: AiEngineUsed;
   rateLimited?: boolean;
   rateLimitInfo?: RateLimitInfo;
+  noticeReason?: AiNoticeReason;
 }> {
   const fallbackResult = {
     handoverChecklistSummaryEn: `Exit pack prepared for ${params.employeeName} (${params.role}, ${params.department}). Final working day ${params.lastWorkingDay}; ${params.unusedLeaveDays} unused leave days included in ${params.totalSettlementEur.toFixed(2)} EUR gross settlement.`,
@@ -394,6 +415,8 @@ export async function draftOffboardingWithAi(
       ...fallbackResult,
       rateLimited: true,
       rateLimitInfo,
+      noticeReason:
+        rateLimitInfo.limitReason === "daily_cap" ? "rate_limit_daily" : "rate_limit_2m",
     };
   }
 
@@ -414,10 +437,11 @@ export async function draftOffboardingWithAi(
       engine: resolved.engine,
       rateLimitInfo: rateLimitInfo ?? undefined,
     };
-  } catch {
+  } catch (err) {
     return {
       ...fallbackResult,
       rateLimitInfo: rateLimitInfo ?? undefined,
+      noticeReason: classifyProviderError(err),
     };
   }
 }
@@ -433,6 +457,7 @@ export async function answerHrWithAi(
   engine: AiEngineUsed;
   rateLimited?: boolean;
   rateLimitInfo?: RateLimitInfo;
+  noticeReason?: AiNoticeReason;
 }> {
   const deterministic = answerHrQuestion(question, state, locale);
   const resolved = resolveProvider(config);
@@ -450,6 +475,8 @@ export async function answerHrWithAi(
       engine: "deterministic-fallback",
       rateLimited: true,
       rateLimitInfo,
+      noticeReason:
+        rateLimitInfo.limitReason === "daily_cap" ? "rate_limit_daily" : "rate_limit_2m",
     };
   }
 
@@ -537,11 +564,12 @@ Return strictly JSON: { "answer": string, "factsUsed": string[] }`;
       engine: resolved.engine,
       rateLimitInfo: rateLimitInfo ?? undefined,
     };
-  } catch {
+  } catch (err) {
     return {
       ...deterministic,
       engine: "deterministic-fallback",
       rateLimitInfo: rateLimitInfo ?? undefined,
+      noticeReason: classifyProviderError(err),
     };
   }
 }

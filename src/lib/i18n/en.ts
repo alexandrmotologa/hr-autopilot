@@ -17,6 +17,12 @@ export interface Dictionary {
     rateLimitTitle2m: string;
     rateLimitTitleDaily: string;
     rateLimitBody: string;
+    providerQuotaTitle: string;
+    providerQuotaBody: string;
+    providerAuthTitle: string;
+    providerAuthBody: string;
+    providerUnavailableTitle: string;
+    providerUnavailableBody: string;
     rateLimitDismiss: string;
     skipToMain: string;
     resetDemo: string;
@@ -297,6 +303,15 @@ export const en: Dictionary = {
     rateLimitTitle2m: "AI Burst Limit Reached (5 / 2 min)",
     rateLimitTitleDaily: "Daily AI Limit Reached (25 / day)",
     rateLimitBody: "Running on deterministic parser automatically. AI resets in",
+    providerQuotaTitle: "AI Provider Quota Reached (429)",
+    providerQuotaBody:
+      "The upstream LLM key hit its external API limit or quota. Continuing automatically on the deterministic engine.",
+    providerAuthTitle: "LLM API Key Rejected (401/403)",
+    providerAuthBody:
+      "Check the API key in Vercel or Settings. Continuing automatically on the deterministic engine.",
+    providerUnavailableTitle: "AI Provider Temporarily Unavailable",
+    providerUnavailableBody:
+      "The upstream LLM timed out or returned 5xx. Continuing automatically on the deterministic engine.",
     rateLimitDismiss: "Dismiss notice",
     skipToMain: "Skip to main content",
     resetDemo: "Reset Demo Data",

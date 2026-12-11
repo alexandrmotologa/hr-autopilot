@@ -18,6 +18,7 @@ import { parseIsoDate } from "@/lib/domain/calendar";
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { useHr } from "@/lib/storage/store";
 import {
+  AiNoticeReason,
   Department,
   LeaveRequest,
   ParsedLeaveInput,
@@ -71,9 +72,10 @@ export default function LeavePage() {
         data?: ParsedLeaveInput;
         rateLimited?: boolean;
         rateLimitInfo?: RateLimitInfo;
+        noticeReason?: AiNoticeReason;
         error?: string;
       };
-      notifyRateLimit(json.rateLimited, json.rateLimitInfo);
+      notifyRateLimit(json.rateLimited, json.rateLimitInfo, json.noticeReason);
       if (!res.ok || !json.data) {
         setErrorMsg(json.error ?? "Failed to parse leave request.");
         return;
