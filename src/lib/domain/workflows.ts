@@ -390,7 +390,7 @@ export function buildTerminationNoticeText(params: {
       `Calcul lichidare financiară:`,
       `- Salariu lunar de bază: ${liquidation.monthlySalaryEur.toFixed(2)} EUR`,
       `- Tarif zilnic (salariu / ${policy.dailyDivisor}): ${liquidation.dailyRateEur.toFixed(2)} EUR`,
-      `- Concediu acumulat YTD: ${liquidation.accruedDaysYtd.toFixed(2)} zile`,
+      `- Concediu acumulat (an curent, pro-rata): ${liquidation.accruedDaysYtd.toFixed(2)} zile`,
       `- Zile concediu nefolosite compensate: ${liquidation.unusedLeaveDays.toFixed(2)} zile -> ${liquidation.unusedLeavePayoutEur.toFixed(2)} EUR`,
       `- Salariu pro-rata ultima lună (${liquidation.workedDaysInFinalMonth}/${liquidation.finalMonthTotalWorkingDays} zile lucrătoare): ${liquidation.finalMonthSalaryEur.toFixed(2)} EUR`,
       `- Total de plată la lichidare: ${liquidation.totalSettlementEur.toFixed(2)} EUR`,

@@ -140,6 +140,10 @@ export interface Dictionary {
     daysAvailable: string;
     daysRemainingAfter: string;
     insufficientBalance: string;
+    splitSuggestionPaidAndUnpaid: string;
+    splitSuggestionZeroPaid: string;
+    switchUnpaidBtn: string;
+    capPaidBtn: string;
     teamOverlap: string;
     noOverlap: string;
     overlapWith: string;
@@ -196,6 +200,7 @@ export interface Dictionary {
     monthlySalary: string;
     dailyRate: string;
     accruedYtd: string;
+    accruedNote: string;
     usedYtd: string;
     unusedDays: string;
     unusedLeavePayout: string;
@@ -327,6 +332,8 @@ export interface Dictionary {
     leaveCheckedAuto: string;
     leaveCheckedReview: string;
     leaveAltApplied: string;
+    leaveUnpaidSwitched: string;
+    leaveCappedToPaid: string;
     leaveSubmittedSuccess: string;
     leaveApprovedSuccess: string;
     leaveRejectedSuccess: string;
@@ -510,6 +517,12 @@ export const en: Dictionary = {
     daysAvailable: "available",
     daysRemainingAfter: "remaining after request",
     insufficientBalance: "Insufficient balance for requested days",
+    splitSuggestionPaidAndUnpaid:
+      "Auto suggestion: {paid} paid annual days (from balance) + {unpaid} unpaid days (personal leave).",
+    splitSuggestionZeroPaid:
+      "Paid annual balance is 0 days. This request can only be submitted as unpaid leave.",
+    switchUnpaidBtn: "Switch to Unpaid Leave",
+    capPaidBtn: "Cap to {paid} Paid Days",
     teamOverlap: "Department Overlap & Coverage",
     noOverlap: "No conflicting absences in department",
     overlapWith: "Overlaps with",
@@ -568,6 +581,7 @@ export const en: Dictionary = {
     monthlySalary: "Monthly Base Salary",
     dailyRate: "Daily Rate (Salary / 21.75)",
     accruedYtd: "Accrued Leave YTD",
+    accruedNote: "Pro-rated to {date} out of {total} days/yr (full annual balance: {remaining} days)",
     usedYtd: "Used Leave YTD",
     unusedDays: "Unused Compensable Days",
     unusedLeavePayout: "Unused Leave Payout",
@@ -726,6 +740,8 @@ export const en: Dictionary = {
     leaveCheckedAuto: "Eligible automatically with sufficient team coverage",
     leaveCheckedReview: "Team overlap detected - review required",
     leaveAltApplied: "Conflict-free dates applied",
+    leaveUnpaidSwitched: "Leave request switched to unpaid leave",
+    leaveCappedToPaid: "Dates capped to available paid annual leave balance",
     leaveSubmittedSuccess: "Leave request submitted to approval queue",
     leaveApprovedSuccess: "Leave approved and .ICS invite generated",
     leaveRejectedSuccess: "Leave request rejected",

@@ -317,9 +317,17 @@ export default function OffboardingPage() {
                     {liquidation.dailyRateEur.toFixed(2)} EUR
                   </dd>
                 </div>
-                <div className="flex justify-between py-2">
-                  <dt className="text-[#475569]">{dict.offboarding.accruedYtd}</dt>
-                  <dd className="font-mono-tabular font-medium text-[#0F172A]">
+                <div className="flex justify-between gap-4 py-2">
+                  <dt className="text-[#475569]">
+                    <span>{dict.offboarding.accruedYtd}</span>
+                    <span className="block text-[11px] text-[#64748B]">
+                      {dict.offboarding.accruedNote
+                        .replace("{date}", liquidation.lastWorkingDay)
+                        .replace("{total}", String(selectedEmployee.annualLeaveTotal))
+                        .replace("{remaining}", String(selectedEmployee.annualLeaveRemaining))}
+                    </span>
+                  </dt>
+                  <dd className="font-mono-tabular font-medium text-[#0F172A] whitespace-nowrap shrink-0">
                     {liquidation.accruedDaysYtd.toFixed(2)} {dict.directory.daysUnit}
                   </dd>
                 </div>

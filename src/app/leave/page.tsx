@@ -17,7 +17,7 @@ import {
 import { LEAVE_PRESETS } from "@/lib/data/seed";
 import { evaluateLeaveRequest, LeaveEvaluationResult } from "@/lib/domain/leave-engine";
 import { buildLeaveIcsContent, resolveDepartmentApprover } from "@/lib/domain/workflows";
-import { parseIsoDate } from "@/lib/domain/calendar";
+import { addBusinessDays, parseIsoDate } from "@/lib/domain/calendar";
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { formatLeaveReason, humanizeEnumTokens } from "@/lib/i18n/labels";
 import { useHr } from "@/lib/storage/store";
@@ -206,6 +206,8 @@ export default function LeavePage() {
       endDate,
     };
     setParsedInput(nextParsed);
+    setManualStartDate(startDate);
+    setManualEndDate(endDate);
     setRawInputOverride(`${nextParsed.reason} (${startDate} - ${endDate})`);
     const evalRes = evaluateLeaveRequest({
       employee: selectedEmployee,
@@ -221,6 +223,66 @@ export default function LeavePage() {
       tone: "info",
       title: dict.feedback.leaveAltApplied,
       description: `${startDate} .. ${endDate} · ${evalRes.coveragePercent}%`,
+    });
+  };
+
+  const handleSwitchToUnpaid = () => {
+    if (!selectedEmployee || !parsedInput) return;
+    const nextParsed: ParsedLeaveInput = {
+      ...parsedInput,
+      leaveType: "unpaid",
+    };
+    setManualLeaveType("unpaid");
+    setParsedInput(nextParsed);
+    setRawInputOverride(
+      `${nextParsed.reason} (${nextParsed.startDate} - ${nextParsed.endDate}, ${
+        state.locale === "ro" ? "fără plată" : "unpaid"
+      })`
+    );
+    const evalRes = evaluateLeaveRequest({
+      employee: selectedEmployee,
+      startDate: nextParsed.startDate,
+      endDate: nextParsed.endDate,
+      leaveType: "unpaid",
+      employees: state.employees,
+      leaveRequests: state.leaveRequests,
+      policy: state.policy,
+    });
+    setEvaluation(evalRes);
+    pushToast({
+      tone: "info",
+      title: dict.feedback.leaveUnpaidSwitched,
+      description: `${nextParsed.startDate} .. ${nextParsed.endDate}`,
+    });
+  };
+
+  const handleCapToPaidBalance = () => {
+    if (!selectedEmployee || !parsedInput || !evaluation || evaluation.balanceBefore <= 0) {
+      return;
+    }
+    const cappedEnd = addBusinessDays(parsedInput.startDate, evaluation.balanceBefore);
+    const nextParsed: ParsedLeaveInput = {
+      ...parsedInput,
+      endDate: cappedEnd,
+    };
+    setManualStartDate(parsedInput.startDate);
+    setManualEndDate(cappedEnd);
+    setParsedInput(nextParsed);
+    setRawInputOverride(`${nextParsed.reason} (${nextParsed.startDate} - ${cappedEnd})`);
+    const evalRes = evaluateLeaveRequest({
+      employee: selectedEmployee,
+      startDate: nextParsed.startDate,
+      endDate: cappedEnd,
+      leaveType: nextParsed.leaveType,
+      employees: state.employees,
+      leaveRequests: state.leaveRequests,
+      policy: state.policy,
+    });
+    setEvaluation(evalRes);
+    pushToast({
+      tone: "info",
+      title: dict.feedback.leaveCappedToPaid,
+      description: `${nextParsed.startDate} .. ${cappedEnd}`,
     });
   };
 
@@ -616,6 +678,51 @@ export default function LeavePage() {
                   )}
                 </div>
               </div>
+
+              {!evaluation.hasSufficientBalance && parsedInput && (
+                <div className="rounded-lg border border-amber-200 bg-[#FFFBEB] p-3 text-xs text-[#0F172A] space-y-2">
+                  <p className="font-medium">
+                    {evaluation.balanceBefore > 0
+                      ? dict.leave.splitSuggestionPaidAndUnpaid
+                          .replace(
+                            "{paid}",
+                            String(Math.min(evaluation.balanceBefore, evaluation.businessDays))
+                          )
+                          .replace(
+                            "{unpaid}",
+                            String(
+                              Math.max(
+                                0,
+                                evaluation.businessDays -
+                                  Math.min(evaluation.balanceBefore, evaluation.businessDays)
+                              )
+                            )
+                          )
+                      : dict.leave.splitSuggestionZeroPaid}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleSwitchToUnpaid}
+                      className="rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#B45309] hover:bg-amber-100/70 whitespace-nowrap shrink-0"
+                    >
+                      {dict.leave.switchUnpaidBtn}
+                    </button>
+                    {evaluation.balanceBefore > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleCapToPaidBalance}
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A] hover:bg-slate-100 whitespace-nowrap shrink-0"
+                      >
+                        {dict.leave.capPaidBtn.replace(
+                          "{paid}",
+                          String(evaluation.balanceBefore)
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {evaluation.excludedHolidays.length > 0 && (
                 <div className="rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs text-[#0F172A]">
