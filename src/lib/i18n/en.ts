@@ -344,6 +344,12 @@ export interface Dictionary {
     docPrinted: string;
     docDownloadedTxt: string;
     docDownloadedMd: string;
+    errorAnalyzeCandidate: string;
+    errorAnalyzeNetwork: string;
+    errorUploadCv: string;
+    errorUploadNetwork: string;
+    errorParseLeave: string;
+    errorLeaveNetwork: string;
   };
 }
 
@@ -752,5 +758,11 @@ export const en: Dictionary = {
     docPrinted: "Print preview opened (A4)",
     docDownloadedTxt: "Document downloaded (.TXT)",
     docDownloadedMd: "Document downloaded (.MD)",
+    errorAnalyzeCandidate: "Failed to analyze candidate profile.",
+    errorAnalyzeNetwork: "Network error while analyzing candidate.",
+    errorUploadCv: "Failed to parse uploaded CV file.",
+    errorUploadNetwork: "Network error while uploading CV file.",
+    errorParseLeave: "Failed to parse leave request.",
+    errorLeaveNetwork: "Network error while evaluating leave request.",
   },
 };

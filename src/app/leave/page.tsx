@@ -164,7 +164,7 @@ export default function LeavePage() {
       };
       notifyRateLimit(json.rateLimited, json.rateLimitInfo, json.noticeReason);
       if (!res.ok || !json.data) {
-        const msg = json.error ?? "Failed to parse leave request.";
+        const msg = json.error ?? dict.feedback.errorParseLeave;
         setErrorMsg(msg);
         pushToast({ tone: "error", title: msg });
         return;
@@ -190,7 +190,7 @@ export default function LeavePage() {
         description: `${json.data.startDate} .. ${json.data.endDate} · ${evalRes.coveragePercent}%`,
       });
     } catch {
-      const msg = "Network error while evaluating leave request.";
+      const msg = dict.feedback.errorLeaveNetwork;
       setErrorMsg(msg);
       pushToast({ tone: "error", title: msg });
     } finally {

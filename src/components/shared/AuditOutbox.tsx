@@ -42,7 +42,7 @@ export function AuditOutboxPanels() {
             tabIndex={0}
             role="region"
             aria-label={dict.dashboard.outboxTitle}
-            className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg"
+            className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1 focus:outline-2 focus:outline-offset-2 focus:outline-[#2563EB] rounded-lg"
           >
             {state.outbox.slice(0, 12).map((item) => {
               const isExpanded = expandedId === item.id;
@@ -139,7 +139,7 @@ export function AuditOutboxPanels() {
             tabIndex={0}
             role="region"
             aria-label={dict.dashboard.auditTitle}
-            className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-lg"
+            className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1 focus:outline-2 focus:outline-offset-2 focus:outline-[#2563EB] rounded-lg"
           >
             {state.auditLog.slice(0, 14).map((ev) => (
               <div

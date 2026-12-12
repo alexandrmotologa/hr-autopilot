@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { CheckCircle2, Download, Loader2, Pencil, Plus, Search, UserPlus, X } from "lucide-react";
 import { buildProbationMilestones, resolveDepartmentApprover } from "@/lib/domain/workflows";
+import { useEscapeClose } from "@/lib/hooks/useEscapeClose";
 import { downloadTextFile } from "@/lib/utils/download";
 import { useHr } from "@/lib/storage/store";
 import { Department, Employee, EmployeeStatus, HardwareAsset } from "@/lib/storage/types";
@@ -22,6 +23,13 @@ export default function DirectoryPage() {
   const [newHardwareName, setNewHardwareName] = useState("");
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  const closeModal = useCallback(() => {
+    setEditing(null);
+    setIsAdding(false);
+  }, []);
+
+  useEscapeClose(Boolean(editing), closeModal);
 
   const filteredEmployees = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -417,6 +425,9 @@ export default function DirectoryPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-employee-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeModal();
+          }}
         >
           <div className="ui-card w-full max-w-lg rounded-xl p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">

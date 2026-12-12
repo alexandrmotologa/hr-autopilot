@@ -406,5 +406,11 @@ export const ro: Dictionary = {
     docPrinted: "Pregătit pentru printare A4",
     docDownloadedTxt: "Document descărcat (.TXT)",
     docDownloadedMd: "Document descărcat (.MD)",
+    errorAnalyzeCandidate: "Nu am putut analiza profilul candidatului.",
+    errorAnalyzeNetwork: "Eroare de rețea la analiza candidatului.",
+    errorUploadCv: "Nu am putut procesa fișierul CV încărcat.",
+    errorUploadNetwork: "Eroare de rețea la încărcarea fișierului CV.",
+    errorParseLeave: "Nu am putut analiza cererea de concediu.",
+    errorLeaveNetwork: "Eroare de rețea la evaluarea cererii de concediu.",
   },
 };

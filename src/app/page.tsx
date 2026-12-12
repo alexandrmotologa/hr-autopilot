@@ -55,7 +55,7 @@ export default function CommandCenterPage() {
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href="/leave#approval-queue"
-          className="ui-card group block rounded-xl p-4 border-blue-200 bg-blue-50/40 transition hover:border-blue-400 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+          className="ui-card group block rounded-xl p-4 border-blue-200 bg-blue-50/40 transition hover:border-blue-400 hover:shadow-sm focus:outline-2 focus:outline-offset-2 focus:outline-[#2563EB]"
         >
           <p className="text-xs font-medium text-[#475569]">
             {dict.dashboard.pendingApprovals}
@@ -73,7 +73,7 @@ export default function CommandCenterPage() {
 
         <Link
           href="/directory"
-          className="ui-card group block rounded-xl p-4 transition hover:border-blue-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+          className="ui-card group block rounded-xl p-4 transition hover:border-blue-300 hover:shadow-sm focus:outline-2 focus:outline-offset-2 focus:outline-[#2563EB]"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-[#475569]">
@@ -98,7 +98,7 @@ export default function CommandCenterPage() {
 
         <Link
           href="#audit-outbox"
-          className="ui-card group block rounded-xl p-4 transition hover:border-blue-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+          className="ui-card group block rounded-xl p-4 transition hover:border-blue-300 hover:shadow-sm focus:outline-2 focus:outline-offset-2 focus:outline-[#2563EB]"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-[#475569]">
@@ -118,7 +118,7 @@ export default function CommandCenterPage() {
 
         <Link
           href="/leave#department-calendar"
-          className="ui-card group block rounded-xl p-4 transition hover:border-blue-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+          className="ui-card group block rounded-xl p-4 transition hover:border-blue-300 hover:shadow-sm focus:outline-2 focus:outline-offset-2 focus:outline-[#2563EB]"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-[#475569]">

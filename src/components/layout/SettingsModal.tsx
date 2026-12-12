@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
+import { useEscapeClose } from "@/lib/hooks/useEscapeClose";
 import { useHr } from "@/lib/storage/store";
 import { Department, DepartmentSalaryBandsSchema } from "@/lib/storage/types";
 import { z } from "zod";
@@ -29,6 +30,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
       "Operations & Finance": { ...state.policy.departmentSalaryBands["Operations & Finance"] },
     })
   );
+
+  useEscapeClose(open, onClose);
 
   if (!open) return null;
 
@@ -91,6 +94,9 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="ui-card w-full max-w-lg rounded-xl p-6 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">

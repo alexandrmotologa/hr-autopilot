@@ -95,7 +95,7 @@ export default function OnboardingPage() {
       };
       notifyRateLimit(json.rateLimited, json.rateLimitInfo, json.noticeReason);
       if (!res.ok || !json.data) {
-        const msg = json.error ?? "Failed to analyze candidate.";
+        const msg = json.error ?? dict.feedback.errorAnalyzeCandidate;
         setErrorMsg(msg);
         pushToast({ tone: "error", title: msg });
         return;
@@ -116,7 +116,7 @@ export default function OnboardingPage() {
         description: `${json.data.fullName} · ${json.data.role}`,
       });
     } catch {
-      const msg = "Network error while analyzing candidate.";
+      const msg = dict.feedback.errorAnalyzeNetwork;
       setErrorMsg(msg);
       pushToast({ tone: "error", title: msg });
     } finally {
@@ -156,7 +156,7 @@ export default function OnboardingPage() {
         setRawTextOverride(json.extractedText);
       }
       if (!res.ok || !json.data) {
-        const msg = json.error ?? "Failed to parse uploaded CV file.";
+        const msg = json.error ?? dict.feedback.errorUploadCv;
         setErrorMsg(msg);
         pushToast({ tone: "error", title: msg });
         return;
@@ -176,7 +176,7 @@ export default function OnboardingPage() {
         description: `${file.name} · ${json.data.fullName}`,
       });
     } catch {
-      const msg = "Network error while uploading CV file.";
+      const msg = dict.feedback.errorUploadNetwork;
       setErrorMsg(msg);
       pushToast({ tone: "error", title: msg });
     } finally {

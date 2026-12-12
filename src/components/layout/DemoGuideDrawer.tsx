@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { CheckSquare, X } from "lucide-react";
+import { useEscapeClose } from "@/lib/hooks/useEscapeClose";
 import { useHr } from "@/lib/storage/store";
 
 interface DemoGuideDrawerProps {
@@ -11,6 +12,7 @@ interface DemoGuideDrawerProps {
 
 export function DemoGuideDrawer({ open, onClose }: DemoGuideDrawerProps) {
   const { dict } = useHr();
+  useEscapeClose(open, onClose);
   if (!open) return null;
 
   const steps = [
@@ -26,6 +28,9 @@ export function DemoGuideDrawer({ open, onClose }: DemoGuideDrawerProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="demo-guide-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white p-6 shadow-xl overflow-y-auto">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">

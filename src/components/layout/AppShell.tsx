@@ -113,7 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3 shrink-0">
             <Link
               href="/"
-              className="btn-nowrap flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+              className="btn-nowrap flex items-center gap-2.5 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-[#2563EB]"
             >
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2563EB] text-xs font-bold tracking-tight text-white shrink-0">
                 HA
@@ -250,7 +250,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`btn-nowrap inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+                    className={`btn-nowrap inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] font-medium transition-colors focus:outline-2 focus:outline-offset-2 focus:outline-[#2563EB] ${
                       active
                         ? "bg-white text-[#2563EB] shadow-2xs border border-slate-200"
                         : "text-[#475569] hover:bg-white/70 hover:text-[#0F172A]"

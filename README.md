@@ -21,21 +21,21 @@
 
 ## Overview
 
-HR Autopilot is built with Next.js App Router, TypeScript, Tailwind CSS, and Zod. It automates routine HR administration when an HR specialist is on leave, while keeping compensation, team coverage conflicts, and final exit approvals gated by human sign-off.
+HR Autopilot is built with Next.js App Router, TypeScript, Tailwind CSS, Zod, and Supabase Postgres. It automates routine HR administration when an HR specialist is on maternity leave, while keeping compensation, team coverage conflicts, and final exit approvals gated by human sign-off.
 
 ## Core Workflows
 
 1. **Hiring and Onboarding (`/onboarding`)**
-   Parses raw candidate notes or CV text into structured fields, validates salary against department bands, drafts an Offer Letter (A4 printable and downloadable as `.txt` / `.md`), and queues IT and Slack provisioning tasks. Manager approval adds the employee to the live roster with 90-day probation milestones and logs Slack and email notifications in the Outbox.
+   Starts with a clean intake form and supports real CV uploads (PDF, DOCX, TXT, MD up to 4 MB and 20,000 characters), sample presets, or pasted recruiter notes. Extracts structured candidate fields, checks salary against department bands, lets HR choose the workstation kit, drafts an Offer Letter (A4 printable and downloadable as `.txt` / `.md`), and queues IT and Slack provisioning tasks. Manager approval adds the employee to the live roster with 90-day probation check-ins and logs notifications in the Outbox.
 
 2. **Leave Requests and Team Overlap Engine (`/leave`)**
-   Supports both Manager Console and Employee Self-Service modes, including slash commands (`/leave ...`, `/concediu ...`). Parses English and Romanian natural-language dates, calculates business days excluding weekends and Moldova public holidays, checks remaining balance, measures department coverage across overlapping leaves, and suggests conflict-free alternative windows. Approved requests generate valid `.ics` calendar invites.
+   Supports both Manager Console and Employee Self-Service modes, manual date picking, and slash commands (`/leave ...`, `/concediu ...`). Parses English and Romanian natural-language dates, calculates business days excluding weekends and Moldova public holidays, validates leave balance (suggesting a paid + unpaid split when exceeded), measures department coverage across overlapping leaves, and suggests conflict-free alternative windows. Approved requests generate valid RFC-5545 `.ics` calendar invites.
 
 3. **Employee Offboarding and Liquidation (`/offboarding`)**
-   Calculates pro-rata accrued leave and unused leave compensation using the `monthlySalary / 21.75` daily rate plus final-month worked days, separates 18:00 automated SSO revocations from physical hardware return checks, drafts bilingual exit notices, and archives the employee upon sign-off.
+   Calculates pro-rata accrued leave for the active calendar year and unused leave compensation using the `monthlySalary / 21.75` daily rate plus final-month worked days, separates 18:00 automated SSO revocations from physical hardware return checks, drafts bilingual exit notices, and archives the employee upon sign-off.
 
 4. **Command Center (`/`) and Directory (`/directory`)**
-   Displays live headcount, maternity coverage status, pending approvals, 90-day probation check-ins, the Autopilot vs. Human Responsibility matrix, an audit trail, an integration Outbox (with optional real Webhook POST delivery), and a zero-hallucination HR Q&A drawer grounded in live state.
+   Features clickable KPI cards with anchor navigation, dynamic maternity coverage tracking, 90-day probation check-ins, the Autopilot vs. Human Responsibility matrix, an audit trail, an integration Outbox (with SSRF-protected Webhook POST delivery), CSV export, and an HR Q&A assistant with strict domain scope and prompt-injection filtering.
 
 ## Screenshots
 
@@ -56,14 +56,16 @@ HR Autopilot is built with Next.js App Router, TypeScript, Tailwind CSS, and Zod
   <img src="docs/images/mobile-responsive-ro.png?raw=true" alt="Mobile Responsive Romanian UI" width="320" />
 </p>
 
-## Dual AI Execution Engine
+## Dual AI Execution and Guardrails
 
-- **Live LLM Mode (Optional):** Works with OpenAI (`gpt-4o-mini`), Anthropic Claude (`claude-3-5-haiku-latest`), or Google Gemini (`gemini-2.0-flash`) configured via environment variables or the in-app Settings modal (BYOK stored in browser `localStorage` only).
-- **Deterministic Fallback Mode:** When no API key is configured, built-in NLP and rule parsers extract candidate profiles, English/Romanian leave windows, and offboarding summaries without external network calls.
+- **Live LLM Mode:** Runs on server-configured credentials (Google Gemini, OpenAI, or Anthropic) with per-IP burst rate limiting and daily safety caps enforced on the backend (`src/lib/ai/rate-limit.ts`).
+- **Deterministic Fallback Mode:** When no server key is configured or a quota/limit is reached, built-in NLP and rule parsers extract candidate profiles, English/Romanian leave windows, and offboarding summaries without external calls.
+- **HR Scope Guard:** Requests to `/api/ai/qa` are capped at 500 characters and checked pre-LLM (`evaluateHrQuestionScope`) to block off-topic coding, trivia, and prompt-injection queries before reaching the model.
 
-## Instant Bilingual UI (EN / RO)
+## Persistence and Bilingual UI (EN / RO)
 
-The header includes an `[ EN | RO ]` switch that translates all navigation labels, domain badges, presets, generated offer letters, exit notices, Q&A responses, and audit logs between English and Romanian.
+- **Supabase Cloud + Local Fallback:** Shared workspace state persists in Supabase Postgres (`src/lib/storage/supabase-server.ts`, schema in `docs/supabase_schema.sql`), with automatic fallback to browser `localStorage` when Supabase is unconfigured.
+- **Instant `[ EN | RO ]` Switch:** Translates navigation labels, workflow badges, sample presets, offer letters, liquidation notices, Q&A answers, and audit logs between English and Romanian.
 
 ## Local Development
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2, MessageCircleQuestion, Send, X } from "lucide-react";
 import { RateLimitInfo } from "@/lib/ai/rate-limit";
 import { answerHrQuestion } from "@/lib/domain/qa-assistant";
+import { useEscapeClose } from "@/lib/hooks/useEscapeClose";
 import { formatEngineLabel, humanizeEnumTokens, humanizeFactTag } from "@/lib/i18n/labels";
 import { useHr } from "@/lib/storage/store";
 import { AiNoticeReason } from "@/lib/storage/types";
@@ -29,6 +30,8 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
+
+  useEscapeClose(open, onClose);
 
   if (!open) return null;
 
@@ -115,6 +118,9 @@ export function HrAssistantDrawer({ open, onClose }: HrAssistantDrawerProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="hr-assistant-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
