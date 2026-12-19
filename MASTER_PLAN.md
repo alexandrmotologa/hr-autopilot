@@ -1,6 +1,6 @@
 # HR Autopilot: Comprehensive Architecture, UX/UI & Execution Blueprint
 
-> **Project Directory:** `B:\workgit\hr-autopilot`
+> **Repository:** `hr-autopilot`
 > **Target Deployment:** Vercel (Production URL + Interactive Public Sandbox)
 > **Language Support:** English (default codebase & UI) + Instant **EN / RO** UI toggle (required for Romanian video demonstration)
 > **Core Thesis:** Replace ~80% of repetitive HR administration when an HR specialist goes on maternity leave, while keeping strict **Human-in-the-Loop (HITL)** approval gates for final legal, financial, and team decisions.
@@ -271,7 +271,7 @@ Because all code identifiers, comments, and commits must stay in **English**, st
 ## 7. Multi-Phase Execution Roadmap for the Builder Agent
 
 ### Phase 1: Project Scaffolding & Domain Engine
-1. Initialize Next.js App Router + TypeScript + Tailwind CSS in `B:\workgit\hr-autopilot`.
+1. Initialize Next.js App Router + TypeScript + Tailwind CSS at the repository root.
 2. Implement `src/lib/storage/types.ts` (Zod schemas) and `src/lib/data/seed.ts` (12 employees, 3 departments, leave history, 3 candidate presets).
 3. Implement pure domain logic:
    - `calendar.ts`: working days calculator excluding weekends & holidays.
